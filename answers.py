@@ -73,11 +73,11 @@ def _seed():
         [{"text": "📝 تسجيل طالب جديد (لأول مرة)", "url": "https://miltraining.cu.edu.eg/Account/Register"}],
         [{"text": "🔑 تسجيل الدخول", "url": "https://miltraining.cu.edu.eg/Account/Login"}],
         [{"text": "🔙 رجوع", "page": "p_mil"}], [DEL]]}
-    fees = {"1": ("1717", "2009", "506"), "2": ("1712", "2020", "565"), "3": ("1185", "1467", "635"), "4": ("435", "738", "672")}
+    fees = {k: ("2240", "2530", "1700") for k in "1234"}
     names = {"1": "الاولي", "2": "الثانية", "3": "الثالثة", "4": "الرابعة"}
     P["p_fees_q"] = {"text": "هل حقاً تريد معرفة المصروفات وتفاصيلها الخاصة بك ؟",
                      "buttons": [[{"text": "لا أريد ❌", "delete": True}, {"text": "أريد ✅", "page": "p_fees"}]]}
-    P["p_fees"] = {"text": "💰 المصروفات المقررة (بالجنيه)",
+    P["p_fees"] = {"text": "💰 المصروفات المقررة (بالجنيه)\n\n📌 ملحوظة: المبلغ بالظبط بيظهر لك عند الدفع",
                    "buttons": [[_c("الكتب", 1), _c("انتساب", 1), _c("انتظام", 1), _c("الفرقة", 1)]] +
                               [[_c(fees[k][2]), _c(fees[k][1]), _c(fees[k][0]), _c(names[k])] for k in "1234"] +
                               [[{"text": "💳 خطوات وتفاصيل الدفع", "url": "https://t.me/FOLawCU/37"}],
@@ -136,13 +136,13 @@ def get(data):
             a["pages"][pid] = {"text": v, "buttons": []}
             a["triggers"].append({"id": tid, "keywords": [k], "page": pid, "where": "private", "on": True})
         data["answers"] = a
-    if data["answers"].get("v", 1) < 8:
+    if data["answers"].get("v", 1) < 9:
         seed = _seed()["pages"]
-        for k in ("p_sh2on", "p_fees", "p_mil_links", "p_links", "p_table", "p_appeal", "p_contact", "p_words", "p_table1", "p_table2", "p_table3", "p_table4", "p_table_en"):
+        for k in (("p_fees", "p_fees1", "p_fees2", "p_fees3", "p_fees4") if data["answers"].get("v", 1) == 8 else ("p_sh2on", "p_fees", "p_mil_links", "p_links", "p_table", "p_appeal", "p_contact", "p_words", "p_table1", "p_table2", "p_table3", "p_table4", "p_table_en")):
             data["answers"]["pages"][k] = seed[k]
         if not any(t["id"] == "t8" for t in data["answers"]["triggers"]):
             data["answers"]["triggers"].append({"id": "t8", "keywords": ["جدول", "جداول"], "page": "p_table", "where": "all", "on": True})
-        data["answers"]["v"] = 8
+        data["answers"]["v"] = 9
     for p in data["answers"]["pages"].values():
         for row in p.get("buttons", []):
             for b in row:
