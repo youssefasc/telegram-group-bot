@@ -334,9 +334,12 @@ def extra_user_buttons(data):
     rows = []
     try:
         import library
-        b = library.user_button(data)
-        if b:
-            rows.append(b)
+        b = library.user_button(data) or []
+        import answers
+        g = answers.guide_button(data)
+        row = list(b) + ([g] if g else [])
+        if row:
+            rows.append(row)
     except Exception as e:
         logger.error(f"extra buttons: {e}")
     return rows

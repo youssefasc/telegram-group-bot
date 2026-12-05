@@ -143,6 +143,8 @@ def get(data):
         if not any(t["id"] == "t8" for t in data["answers"]["triggers"]):
             data["answers"]["triggers"].append({"id": "t8", "keywords": ["جدول", "جداول"], "page": "p_table", "where": "all", "on": True})
         data["answers"]["v"] = 9
+    if not any(t["id"] == "t9" for t in data["answers"]["triggers"]):
+        data["answers"]["triggers"].append({"id": "t9", "keywords": ["دليل الطالب", "الخدمات", "خدمات"], "page": "p_words", "where": "all", "on": True})
     for p in data["answers"]["pages"].values():
         for row in p.get("buttons", []):
             for b in row:
@@ -297,6 +299,14 @@ async def _send_photos(context, chat_id, b, caption, retry_cb=None):
         core.save(fresh)
 
 
+# ==================== زرار دليل الطالب في /start ====================
+def guide_button(data):
+    a = get(data)
+    if not a.get("guide_on", True) or "p_words" not in a["pages"]:
+        return None
+    return B(a.get("guide_text", "🎓 دليل الطالب"), callback_data="ansnew:p_words")
+
+
 # ==================== CALLBACKS ====================
 async def callback(update, context):
     global BOT_USER
@@ -312,6 +322,13 @@ async def callback(update, context):
             await q.message.delete()
         except Exception:
             pass
+        return
+    if cb.startswith("ansnew:"):
+        pid = cb[7:]
+        page = a["pages"].get(pid)
+        await q.answer()
+        if page:
+            await context.bot.send_message(q.message.chat_id, page["text"], reply_markup=page_kb(page, pid), disable_web_page_preview=True)
         return
     if cb.startswith("ans:"):
         parts = cb[4:].split(":", 1)
@@ -357,6 +374,14 @@ async def callback(update, context):
         a["enabled"] = not a.get("enabled", True)
         core.save(data)
         await show_list(q, a)
+    elif cb == "aans_gon":
+        a["guide_on"] = not a.get("guide_on", True)
+        core.save(data)
+        await show_list(q, a)
+    elif cb == "aans_gname":
+        context.user_data["waiting"] = "ans_gname"
+        await core.safe_edit(q, f"✏️ اسم الزرار الحالي: {a.get('guide_text', '🎓 دليل الطالب')}\n\nابعت الاسم الجديد:",
+                             reply_markup=KB([[B("❌ إلغاء", callback_data="aans")]]), parse_mode=None)
     elif cb == "aans_new":
         context.user_data["waiting"] = "ans_new"
         await core.safe_edit(q, "➕ *رد جديد*\n\nابعت الكلمات اللي البوت يرد عليها، مفصولة بفاصلة.\nمثال: `نتيجة, النتيجه, نتايج`",
@@ -483,6 +508,8 @@ async def show_list(q, a):
     rows = [[B(("✅ " if t.get("on", True) else "⏸️ ") + "، ".join(t["keywords"][:3])[:40], callback_data=f"aanst:{t['id']}")]
             for t in a["triggers"]]
     rows.insert(0, [B("📝 تعديل قايمة الكلمات (كل الصفحات)", callback_data="aansp:p_words")])
+    rows.insert(1, [B(f"🎓 زرار /start: {a.get('guide_text', '🎓 دليل الطالب')}"[:40], callback_data="aans_gname"),
+                    B("✅ ظاهر" if a.get("guide_on", True) else "❌ مخفي", callback_data="aans_gon")])
     rows.append([B("➕ رد جديد", callback_data="aans_new")])
     rows.append([B(f"الردود الذكية: {'✅ شغالة' if a.get('enabled', True) else '❌ متوقفة'}", callback_data="aans_toggle")])
     rows.append([B("🔙 لوحة التحكم", callback_data="admin_home")])
@@ -703,6 +730,13 @@ async def handle_input(update, context, data, waiting):
         context.user_data.pop("waiting", None)
         core.save(data)
         await msg.reply_text("✅ اتحفظ", reply_markup=to(f"aansb:{k}"))
+        return
+
+    if waiting == "ans_gname":
+        a["guide_text"] = text
+        context.user_data.pop("waiting", None)
+        core.save(data)
+        await msg.reply_text("✅ اتغير اسم الزرار", reply_markup=to("aans"))
         return
 
     if waiting == "ans_new":
