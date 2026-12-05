@@ -14,15 +14,54 @@ logger = logging.getLogger(__name__)
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN")
 ADMIN_ID = int(os.environ.get("ADMIN_ID", "0"))
-DATA_FILE = "/app/data/data.json"
-os.makedirs("/app/data", exist_ok=True)
+DATA_FILE = os.environ.get("DATA_FILE", "/app/data/data.json")
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
+SUPABASE_KEY = os.environ.get("SUPABASE_KEY", "")
+STORE_SECRET = os.environ.get("STORE_SECRET", "")
+WEBHOOK_URL = (os.environ.get("WEBHOOK_URL") or os.environ.get("RENDER_EXTERNAL_URL") or "").rstrip("/")
+PORT = int(os.environ.get("PORT", "10000"))
+USE_DB = bool(SUPABASE_URL and SUPABASE_KEY and STORE_SECRET)
+_CACHE = None
+
+def _rpc(fn, payload):
+    import urllib.request
+    req = urllib.request.Request(
+        f"{SUPABASE_URL}/rest/v1/rpc/{fn}",
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}",
+                 "Content-Type": "application/json"},
+        method="POST")
+    with urllib.request.urlopen(req, timeout=20) as r:
+        body = r.read().decode("utf-8")
+        return json.loads(body) if body else None
 
 # ==================== DATA ====================
-def load():
+def _load_file():
     if os.path.exists(DATA_FILE):
         with open(DATA_FILE, "r", encoding="utf-8") as f:
             return json.load(f)
-    return default_data()
+    return None
+
+def load():
+    global _CACHE
+    if _CACHE is not None:
+        return _CACHE
+    data = None
+    if USE_DB:
+        try:
+            data = _rpc("tgbot_get", {"p_secret": STORE_SECRET})
+        except Exception as e:
+            logger.error(f"DB load failed: {e}")
+        if not data:
+            data = _load_file()   # نقل الداتا القديمة لأول مرة
+            if data:
+                _CACHE = data
+                save(data)
+                logger.info("Migrated local data.json to database")
+    else:
+        data = _load_file()
+    _CACHE = data or default_data()
+    return _CACHE
 
 def default_data():
     return {
@@ -94,8 +133,20 @@ def default_group_settings():
     }
 
 def save(data):
-    with open(DATA_FILE, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+    global _CACHE
+    _CACHE = data
+    if USE_DB:
+        try:
+            _rpc("tgbot_set", {"p_secret": STORE_SECRET, "p_data": data})
+            return
+        except Exception as e:
+            logger.error(f"DB save failed: {e}")
+    try:
+        os.makedirs(os.path.dirname(DATA_FILE), exist_ok=True)
+        with open(DATA_FILE, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        logger.error(f"File save failed: {e}")
 
 def is_admin(user_id, data=None):
     if int(user_id) == int(ADMIN_ID):
@@ -1907,7 +1958,15 @@ def main():
     app.add_handler(ChatMemberHandler(handle_member_update, ChatMemberHandler.CHAT_MEMBER))
     app.add_handler(ChatMemberHandler(my_chat_member, ChatMemberHandler.MY_CHAT_MEMBER))
     print("🤖 البوت شغال...")
-    app.run_polling(allowed_updates=Update.ALL_TYPES)
+    load()
+    if WEBHOOK_URL:
+        secret_path = BOT_TOKEN.split(":")[-1]
+        app.run_webhook(
+            listen="0.0.0.0", port=PORT, url_path=secret_path,
+            webhook_url=f"{WEBHOOK_URL}/{secret_path}",
+            allowed_updates=Update.ALL_TYPES, drop_pending_updates=False)
+    else:
+        app.run_polling(allowed_updates=Update.ALL_TYPES)
 
 if __name__ == "__main__":
     main()
