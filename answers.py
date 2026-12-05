@@ -27,15 +27,29 @@ def _seed():
     P["p_links_q"] = {"text": "هل حقاً تريد المواقع الخاصة بالجامعة والكلية ؟",
                       "buttons": [[{"text": "لا أريد ❌", "delete": True}, {"text": "أريد ✅", "page": "p_links"}]]}
     L = "https://law.cu.edu.eg/"
-    P["p_links"] = {"text": "🔗 المواقع والخدمات الرسمية (من موقع الكلية)\nاختار الخدمة اللي محتاجها 👇", "buttons": [
-        [{"text": "🏛️ موقع الكلية", "url": L}, {"text": "🎓 بوابة الطالب", "url": L + "Platform-بوابة-الطالب"}],
-        [{"text": "📊 النتائج", "url": L + "Platform-النتائج"}, {"text": "🔢 أرقام الجلوس", "url": L + "Platform-ارقام-الجلوس"}],
-        [{"text": "🗓️ جدول المحاضرات", "url": L + "Table-جدول-محاضرات-الليسانس"}],
-        [{"text": "💳 الدفع الإلكتروني (مصروفات وخدمات)", "url": "https://www.ckes.cu.edu.eg/law.aspx"}],
+    IMG = "https://www.law.cu.edu.eg/storage/photos/Artical/2-2-2026/ar/CamScanner%2002-02-2026%2012.29_"
+    P["p_links"] = {"text": "🔗 المواقع والخدمات الرسمية\nكل زرار بيفتح الخدمة على طول 👇", "buttons": [
+        [{"text": "📊 النتيجة", "url": L + "v1/result"}, {"text": "🔢 رقم الجلوس", "url": L + "v1/seating"}],
+        [{"text": "🎓 بوابة الطالب (ابن الهيثم)", "url": "http://myu.cu.edu.eg/"}],
+        [{"text": "🗓️ جدول المحاضرات", "page": "p_table"}, {"text": "📝 التظلمات", "page": "p_appeal"}],
+        [{"text": "💳 دفع المصروفات والخدمات", "url": "http://www.ckes.cu.edu.eg/law.aspx"}],
         [{"text": "📖 دفع الكتاب الإلكتروني", "url": "https://eservices.cu.edu.eg/Services/Ebook/10"}, {"text": "📚 تصفح الكتب", "url": L + "ebooks"}],
         [{"text": "🆔 كود الطالب", "url": "https://www.mycuid.cu.edu.eg"}, {"text": "🧾 كود الكتب", "url": "https://www.ckes.cu.edu.eg/payment.aspx"}],
-        [{"text": "🛠️ الدعم الفني والتواصل", "url": L + "Platform-الدعم-الفني-والتواصل"}],
+        [{"text": "📞 التواصل مع الكلية", "page": "p_contact"}, {"text": "🏛️ موقع الكلية", "url": L}],
         [MORE], [DEL]]}
+    yrs = [("الفرقة الأولى", [1, 2, 3]), ("الفرقة الثانية", [4, 5, 6]), ("الفرقة الثالثة", [7, 8, 9]), ("الفرقة الرابعة", [10, 11])]
+    P["p_table"] = {"text": "🗓️ جدول محاضرات الليسانس (قسم عربي)\nاختار فرقتك وافتح الصفحة 👇", "buttons":
+        [[{"text": f"صفحة {i + 1}", "url": f"{IMG}{n}.jpg"} for i, n in reversed(list(enumerate(ns)))] + [{"text": y, "url": f"{IMG}{ns[0]}.jpg", "style": "primary"}] for y, ns in yrs] +
+        [[{"text": "🇬🇧 قسم اللغة الإنجليزية", "url": L + "Table-جدول-محاضرات-الليسانس"}], [DEL]]}
+    P["p_appeal"] = {"text": "📝 طلبات التظلم من النتيجة\n\n1️⃣ ادفع رسوم التظلم الأول\n2️⃣ بعدين املا استمارة فرقتك 👇", "buttons": [
+        [{"text": "💳 دفع رسوم التظلم", "url": "http://www.ckes.cu.edu.eg/law.aspx"}],
+        [{"text": "الفرقة الثانية", "url": "https://forms.gle/wjWfPZmvjrJZDX2E9"}, {"text": "الفرقة الأولى", "url": "https://forms.gle/6zfxh9eftDRWSMn67"}],
+        [{"text": "الفرقة الرابعة", "url": "https://forms.gle/EYR6V4hNYEMmCQiY8"}, {"text": "الفرقة الثالثة", "url": "https://forms.gle/GaNWBkg76zzRZ58n7"}],
+        [{"text": "قسم اللغة الإنجليزية", "url": "https://forms.gle/FvEvCyzwUFDfHb4N8"}],
+        [{"text": "النتائج المحجوبة (إنجليزي)", "url": "https://forms.gle/gPi5CuQzSyahgu2N9"}, {"text": "النتائج المحجوبة (عربي)", "url": "https://forms.gle/U2nruoG3QbwKape26"}],
+        [DEL]]}
+    P["p_contact"] = {"text": "📞 التواصل مع كلية الحقوق\n\n☎️ 0235688638\n☎️ 0235674717\n☎️ 0235688749\n📠 فاكس: 0235727187\n📧 f.law@law.cu.edu.eg\n📍 كلية الحقوق - جامعة القاهرة - الأورمان - الجيزة", "buttons": [
+        [{"text": "📘 صفحة الكلية على فيسبوك", "url": "https://www.facebook.com/Official.facultyoflawcairouniversity/"}], [DEL]]}
     P["p_mil"] = {"text": "اضغط على الازرار فى الاسفل بالترتيب لمعرفة جميع التفاصيل", "buttons": [
         [{"text": "قالب العسكرية", "file": {"chat": "@Youssefasc", "msg": 150}}, {"text": "روابط التسجيل والدخول", "page": "p_mil_links"}],
         [{"text": "دليل الطالب للتقدم للعسكرية", "file": {"chat": "@fer2aadd", "msg": 601}}],
@@ -106,11 +120,11 @@ def get(data):
             a["pages"][pid] = {"text": v, "buttons": []}
             a["triggers"].append({"id": tid, "keywords": [k], "page": pid, "where": "private", "on": True})
         data["answers"] = a
-    if data["answers"].get("v", 1) < 4:
+    if data["answers"].get("v", 1) < 5:
         seed = _seed()["pages"]
-        for k in ("p_sh2on", "p_fees", "p_mil_links", "p_links"):
+        for k in ("p_sh2on", "p_fees", "p_mil_links", "p_links", "p_table", "p_appeal", "p_contact"):
             data["answers"]["pages"][k] = seed[k]
-        data["answers"]["v"] = 4
+        data["answers"]["v"] = 5
     for p in data["answers"]["pages"].values():
         for row in p.get("buttons", []):
             for b in row:
