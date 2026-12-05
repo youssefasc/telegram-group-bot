@@ -174,6 +174,8 @@ def page_kb(page, pid, chain=None):
     for r, row in enumerate(page.get("buttons", [])):
         line = []
         for c, b in enumerate(row):
+            if b.get("url") == "{bot}?start=books" and not _lib_on():
+                continue
             if b.get("url") == "{bot}?start=books" and chain and chain[0] == "__home":
                 line.append(B(b["text"], callback_data="lib:root"))
             elif b.get("url"):
@@ -201,6 +203,15 @@ def page_kb(page, pid, chain=None):
         else:
             rows.append(back)
     return KB(rows) if rows else None
+
+
+def _lib_on():
+    try:
+        import library
+        lib = library.get_lib(core.load())
+        return lib.get("enabled", True) and bool(lib["nodes"]["root"]["children"])
+    except Exception:
+        return True
 
 
 def _cb(pid, chain):
