@@ -31,7 +31,6 @@ def _seed():
     P["p_links"] = {"text": "🔗 المواقع والخدمات الرسمية\nكل زرار بيفتح الخدمة على طول 👇", "buttons": [
         [{"text": "📊 النتيجة", "url": L + "v1/result"}, {"text": "🔢 رقم الجلوس", "url": L + "v1/seating"}],
         [{"text": "🎓 بوابة الطالب (ابن الهيثم)", "url": "http://myu.cu.edu.eg/"}],
-        [{"text": "📝 التظلمات", "page": "p_appeal"}],
         [{"text": "💳 دفع المصروفات (كود الطالب)", "url": "https://www.mycuid.cu.edu.eg/default.aspx"}],
         [{"text": "📖 دفع الكتاب الإلكتروني", "url": "https://eservices.cu.edu.eg/Services/Ebook/10"}, {"text": "📚 تصفح الكتب", "url": L + "ebooks"}],
         [{"text": "📞 التواصل مع الكلية", "page": "p_contact"}, {"text": "🏛️ موقع الكلية", "url": L}],
