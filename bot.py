@@ -1259,6 +1259,17 @@ async def handle_private_message(update: Update, context: ContextTypes.DEFAULT_T
     data = load()
     waiting = context.user_data.get("waiting", "")
 
+    # ===== استيراد ملفات المكتبة بالتحويل (الأدمن يحوّل رسالة الكتاب من القناة للبوت) =====
+    if is_admin(user.id, data) and not waiting and getattr(msg, "forward_origin", None):
+        import library
+        hits, where = library.import_forward(data, msg)
+        if hits:
+            save(data)
+            left = len(library.pending_links(data))
+            await msg.reply_text(f"✅ اتحفظ الملف ({hits} مكان): " + "، ".join(where[:5]) +
+                                 f"\n📌 فاضل {left} ملف لسه بروابط")
+            return
+
     # ===== مدخلات الردود الذكية =====
     if is_admin(user.id, data) and waiting.startswith("ans_"):
         import answers

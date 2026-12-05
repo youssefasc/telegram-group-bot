@@ -402,3 +402,52 @@ async def handle_input(update, context, data, waiting):
         context.user_data.pop("waiting", None)
         core.save(data)
         await msg.reply_text("✅ اتحفظ التعليق", reply_markup=back("root"))
+
+
+# ==================== استيراد بالتحويل ====================
+def import_forward(data, msg):
+    """لو الأدمن حوّل للبوت رسالة ملف من قناة، والرسالة دي موجودة في المكتبة كرابط،
+    البوت يحفظ الملف نفسه (file_id) بدل الرابط، فيتبعت للطلاب من غير ما البوت يبقى في القناة.
+    بيرجع عدد الأماكن اللي اتحدثت."""
+    o = getattr(msg, "forward_origin", None)
+    chat = getattr(o, "chat", None)
+    mid = getattr(o, "message_id", None)
+    if not chat or not mid:
+        return 0, []
+    uname = (chat.username or "").lower()
+    if msg.document:
+        newf = {"type": "document", "file_id": msg.document.file_id, "name": msg.document.file_name or "ملف"}
+    elif msg.video:
+        newf = {"type": "video", "file_id": msg.video.file_id, "name": "فيديو"}
+    elif msg.audio:
+        newf = {"type": "audio", "file_id": msg.audio.file_id, "name": msg.audio.file_name or "صوت"}
+    elif msg.photo:
+        newf = {"type": "photo", "file_id": msg.photo[-1].file_id, "name": "صورة"}
+    else:
+        return 0, []
+    lib = get_lib(data)
+    hits, where = 0, []
+    for nid, n in lib["nodes"].items():
+        for i, f in enumerate(n["files"]):
+            if "chat" in f and f["chat"].lstrip("@").lower() == uname and int(f["msg"]) == int(mid):
+                n["files"][i] = dict(newf, src=f"{f['chat']}/{f['msg']}")
+                hits += 1
+                where.append(n["title"])
+    # نفس الملف ممكن يكون مستخدم في الردود الذكية
+    a = data.get("answers")
+    if a:
+        for p in a.get("pages", {}).values():
+            for row in p.get("buttons", []):
+                for b in row:
+                    fl = b.get("file")
+                    if fl and "chat" in fl and fl["chat"].lstrip("@").lower() == uname and int(fl["msg"]) == int(mid):
+                        b["file"] = dict(newf)
+                        hits += 1
+                        where.append("رد: " + b["text"])
+    return hits, where
+
+
+def pending_links(data):
+    lib = get_lib(data)
+    return sorted({f"https://t.me/{f['chat'].lstrip('@')}/{f['msg']}"
+                   for n in lib["nodes"].values() for f in n["files"] if "chat" in f})

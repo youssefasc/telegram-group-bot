@@ -202,13 +202,16 @@ async def callback(update, context):
         try:
             b = a["pages"][pid]["buttons"][int(r)][int(c)]
             await q.answer("📤 جاري الإرسال...")
-            await context.bot.copy_message(q.message.chat_id, b["file"]["chat"], b["file"]["msg"])
+            f = b["file"]
+            if "file_id" in f:
+                import library
+                await library.send_file(context.bot, q.message.chat_id, f, None)
+            else:
+                await context.bot.copy_message(q.message.chat_id, f["chat"], f["msg"])
         except Exception as e:
             core.logger.warning(f"answer file failed: {e}")
             try:
-                f = b["file"]
-                await context.bot.send_message(q.message.chat_id, "📎 افتح الملف من هنا:", reply_markup=KB(
-                    [[B(b["text"], url=f"https://t.me/{f['chat'].lstrip('@')}/{f['msg']}")]]))
+                await context.bot.send_message(q.message.chat_id, "⚠️ الملف ده مش متاح دلوقتي، وجاري إصلاحه 🙏")
             except Exception:
                 pass
         return
