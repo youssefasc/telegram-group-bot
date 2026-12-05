@@ -1,4 +1,4 @@
 {
   "regions": ["fra1"],
-  "functions": { "api/index.py": { "maxDuration": 300, "includeFiles": "bot.py" } }
+  "functions": { "api/index.py": { "maxDuration": 300, "includeFiles": "*.{py,json}" } }
 }

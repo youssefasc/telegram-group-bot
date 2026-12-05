@@ -1,0 +1,911 @@
+{
+ "enabled": true,
+ "text": "📚 *مكتبة الكتب*\n\nاختار فرقتك من القائمة ⬇️ وهبعتلك الكتب بصيغة PDF",
+ "caption": "@FOLawCU",
+ "nodes": {
+  "root": {
+   "title": "📚 مكتبة الكتب",
+   "children": [
+    "n1",
+    "n23",
+    "n48",
+    "n76"
+   ],
+   "files": []
+  },
+  "n1": {
+   "title": "الفرقة الأولي",
+   "children": [
+    "n2",
+    "n9",
+    "n16"
+   ],
+   "files": []
+  },
+  "n2": {
+   "title": "مجموعة أ",
+   "children": [
+    "n3",
+    "n4",
+    "n5",
+    "n6",
+    "n7",
+    "n8"
+   ],
+   "files": []
+  },
+  "n3": {
+   "title": "منظمات دولية",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Youssefasc",
+     "msg": 347
+    }
+   ]
+  },
+  "n4": {
+   "title": "النظم السياسية",
+   "children": [],
+   "files": [
+    {
+     "chat": "@fer2aA1",
+     "msg": 42
+    }
+   ]
+  },
+  "n5": {
+   "title": "علم اجرام وعقاب",
+   "children": [],
+   "files": [
+    {
+     "chat": "@fer2aA1",
+     "msg": 24
+    },
+    {
+     "chat": "@fer2aA1",
+     "msg": 51
+    }
+   ]
+  },
+  "n6": {
+   "title": "المدخل للعلوم القانونية",
+   "children": [],
+   "files": [
+    {
+     "chat": "@fer2aA1",
+     "msg": 22
+    }
+   ]
+  },
+  "n7": {
+   "title": "الشريعة",
+   "children": [],
+   "files": [
+    {
+     "chat": "@fer2aA1",
+     "msg": 49
+    },
+    {
+     "chat": "@fer2aA1",
+     "msg": 50
+    }
+   ]
+  },
+  "n8": {
+   "title": "تاريخ النظم القانونية",
+   "children": [],
+   "files": [
+    {
+     "chat": "@groubGlaw",
+     "msg": 122
+    }
+   ]
+  },
+  "n9": {
+   "title": "مجموعة ب",
+   "children": [
+    "n10",
+    "n11",
+    "n12",
+    "n13",
+    "n14",
+    "n15"
+   ],
+   "files": []
+  },
+  "n10": {
+   "title": "المنظمات الدولية",
+   "children": [],
+   "files": [
+    {
+     "chat": "@fer2aB1",
+     "msg": 12
+    }
+   ]
+  },
+  "n11": {
+   "title": "النظم السياسية",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Youssefasc",
+     "msg": 330
+    }
+   ]
+  },
+  "n12": {
+   "title": "علم الاجرام والعقاب",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Youssefasc",
+     "msg": 342
+    },
+    {
+     "chat": "@Youssefasc",
+     "msg": 344
+    }
+   ]
+  },
+  "n13": {
+   "title": "المدخل للعلوم القانونية",
+   "children": [],
+   "files": [
+    {
+     "chat": "@fer2aB1",
+     "msg": 11
+    }
+   ]
+  },
+  "n14": {
+   "title": "الشريعة",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Youssefasc",
+     "msg": 336
+    },
+    {
+     "chat": "@Youssefasc",
+     "msg": 340
+    }
+   ]
+  },
+  "n15": {
+   "title": "تاريخ النظم القانونية",
+   "children": [],
+   "files": [
+    {
+     "chat": "@groubGlaw",
+     "msg": 122
+    }
+   ]
+  },
+  "n16": {
+   "title": "مجموعة ج",
+   "children": [
+    "n17",
+    "n18",
+    "n19",
+    "n20",
+    "n21",
+    "n22"
+   ],
+   "files": []
+  },
+  "n17": {
+   "title": "المنظمات الدولية",
+   "children": [],
+   "files": [
+    {
+     "chat": "@fer2aC1",
+     "msg": 23
+    }
+   ]
+  },
+  "n18": {
+   "title": "نظم سياسية",
+   "children": [],
+   "files": [
+    {
+     "chat": "@LawCairoC1",
+     "msg": 79
+    }
+   ]
+  },
+  "n19": {
+   "title": "علم الاجرام والعقاب",
+   "children": [],
+   "files": [
+    {
+     "chat": "@LawCairoC1",
+     "msg": 82
+    },
+    {
+     "chat": "@LawCairoC1",
+     "msg": 83
+    }
+   ]
+  },
+  "n20": {
+   "title": "المدخل للعلوم القانونية",
+   "children": [],
+   "files": [
+    {
+     "chat": "@LawCairoC1",
+     "msg": 78
+    },
+    {
+     "chat": "@LawCairoC1",
+     "msg": 80
+    }
+   ]
+  },
+  "n21": {
+   "title": "الشريعة الاسلامية",
+   "children": [],
+   "files": [
+    {
+     "chat": "@LawCairoC1",
+     "msg": 77
+    }
+   ]
+  },
+  "n22": {
+   "title": "تاريخ النظم القانونية",
+   "children": [],
+   "files": [
+    {
+     "chat": "@groubGlaw",
+     "msg": 122
+    }
+   ]
+  },
+  "n23": {
+   "title": "الفرقة الثانية",
+   "children": [
+    "n24",
+    "n32",
+    "n40"
+   ],
+   "files": []
+  },
+  "n24": {
+   "title": "مجموعة أ",
+   "children": [
+    "n25",
+    "n26",
+    "n27",
+    "n28",
+    "n29",
+    "n30",
+    "n31"
+   ],
+   "files": []
+  },
+  "n25": {
+   "title": "الشريعة الاسلامية",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Youssefasc",
+     "msg": 374
+    },
+    {
+     "chat": "@Youssefasc",
+     "msg": 376
+    }
+   ]
+  },
+  "n26": {
+   "title": "القانون المدني",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Youssefasc",
+     "msg": 384
+    },
+    {
+     "chat": "@Youssefasc",
+     "msg": 386
+    }
+   ]
+  },
+  "n27": {
+   "title": "قانون الاثبات",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Youssefasc",
+     "msg": 390
+    },
+    {
+     "chat": "@Youssefasc",
+     "msg": 416
+    }
+   ]
+  },
+  "n28": {
+   "title": "اللغة",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Youssefasc",
+     "msg": 380
+    },
+    {
+     "chat": "@Youssefasc",
+     "msg": 382
+    }
+   ]
+  },
+  "n29": {
+   "title": "جنائي",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Youssefasc",
+     "msg": 392
+    },
+    {
+     "chat": "@Youssefasc",
+     "msg": 394
+    }
+   ]
+  },
+  "n30": {
+   "title": "اقتصاد",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Youssefasc",
+     "msg": 396
+    }
+   ]
+  },
+  "n31": {
+   "title": "ريادة اعمال",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Youssefasc",
+     "msg": 378
+    }
+   ]
+  },
+  "n32": {
+   "title": "مجموعة ب",
+   "children": [
+    "n33",
+    "n34",
+    "n35",
+    "n36",
+    "n37",
+    "n38",
+    "n39"
+   ],
+   "files": []
+  },
+  "n33": {
+   "title": "الشريعة الاسلامية",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Flaw1B",
+     "msg": 964
+    },
+    {
+     "chat": "@Flaw1B",
+     "msg": 965
+    }
+   ]
+  },
+  "n34": {
+   "title": "القانون المدني",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Flaw1B",
+     "msg": 963
+    },
+    {
+     "chat": "@Flaw1B",
+     "msg": 983
+    }
+   ]
+  },
+  "n35": {
+   "title": "قانون الاثبات",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Flaw1B",
+     "msg": 961
+    },
+    {
+     "chat": "@Youssefasc",
+     "msg": 416
+    }
+   ]
+  },
+  "n36": {
+   "title": "اللغة",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Flaw1B",
+     "msg": 966
+    }
+   ]
+  },
+  "n37": {
+   "title": "جنائي",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Flaw1B",
+     "msg": 985
+    }
+   ]
+  },
+  "n38": {
+   "title": "اقتصاد",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Flaw1B",
+     "msg": 959
+    }
+   ]
+  },
+  "n39": {
+   "title": "ريادة اعمال",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Flaw1B",
+     "msg": 980
+    }
+   ]
+  },
+  "n40": {
+   "title": "مجموعة ج",
+   "children": [
+    "n41",
+    "n42",
+    "n43",
+    "n44",
+    "n45",
+    "n46",
+    "n47"
+   ],
+   "files": []
+  },
+  "n41": {
+   "title": "الشريعة الاسلامية",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Flaw1c",
+     "msg": 738
+    },
+    {
+     "chat": "@Flaw1c",
+     "msg": 740
+    }
+   ]
+  },
+  "n42": {
+   "title": "القانون المدني",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Flaw1c",
+     "msg": 748
+    }
+   ]
+  },
+  "n43": {
+   "title": "قانون الاثبات",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Flaw1c",
+     "msg": 749
+    },
+    {
+     "chat": "@Flaw1c",
+     "msg": 755
+    },
+    {
+     "chat": "@Youssefasc",
+     "msg": 416
+    }
+   ]
+  },
+  "n44": {
+   "title": "اللغة",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Flaw1c",
+     "msg": 742
+    }
+   ]
+  },
+  "n45": {
+   "title": "جنائي",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Flaw1c",
+     "msg": 744
+    }
+   ]
+  },
+  "n46": {
+   "title": "اقتصاد",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Youssefasc",
+     "msg": 398
+    },
+    {
+     "chat": "@Youssefasc",
+     "msg": 400
+    }
+   ]
+  },
+  "n47": {
+   "title": "ريادة اعمال",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Flaw1c",
+     "msg": 750
+    }
+   ]
+  },
+  "n48": {
+   "title": "الفرقة الثالثة",
+   "children": [
+    "n49",
+    "n59",
+    "n68"
+   ],
+   "files": []
+  },
+  "n49": {
+   "title": "مجموعة أ",
+   "children": [
+    "n50",
+    "n51",
+    "n52",
+    "n53",
+    "n54",
+    "n55",
+    "n56",
+    "n57",
+    "n58"
+   ],
+   "files": []
+  },
+  "n50": {
+   "title": "مدني",
+   "children": [],
+   "files": [
+    {
+     "chat": "@FolasogAa",
+     "msg": 2930
+    },
+    {
+     "chat": "@Youssefasc",
+     "msg": 406
+    },
+    {
+     "chat": "@Youssefasc",
+     "msg": 407
+    }
+   ]
+  },
+  "n51": {
+   "title": "قانون العمل",
+   "children": [],
+   "files": [
+    {
+     "chat": "@FolasogAa",
+     "msg": 2881
+    }
+   ]
+  },
+  "n52": {
+   "title": "الجنائي",
+   "children": [],
+   "files": [
+    {
+     "chat": "@FolasogAa",
+     "msg": 2886
+    }
+   ]
+  },
+  "n53": {
+   "title": "الدولي الخاص",
+   "children": [],
+   "files": [
+    {
+     "chat": "@FolasogAa",
+     "msg": 3014
+    },
+    {
+     "chat": "@FolasogAa",
+     "msg": 2928
+    }
+   ]
+  },
+  "n54": {
+   "title": "المالية",
+   "children": [],
+   "files": [
+    {
+     "chat": "@FolasogAa",
+     "msg": 2882
+    }
+   ]
+  },
+  "n55": {
+   "title": "الشريعة الاسلامية",
+   "children": [],
+   "files": [
+    {
+     "chat": "@FolasogAa",
+     "msg": 2883
+    },
+    {
+     "chat": "@FolasogAa",
+     "msg": 2884
+    }
+   ]
+  },
+  "n56": {
+   "title": "المرافعات",
+   "children": [],
+   "files": [
+    {
+     "chat": "@FolasogAa",
+     "msg": 3058
+    }
+   ]
+  },
+  "n57": {
+   "title": "الاداري",
+   "children": [],
+   "files": [
+    {
+     "chat": "@FolasogAa",
+     "msg": 2885
+    }
+   ]
+  },
+  "n58": {
+   "title": "التجاري",
+   "children": [],
+   "files": [
+    {
+     "chat": "@FolasogAa",
+     "msg": 2887
+    }
+   ]
+  },
+  "n59": {
+   "title": "مجموعة ب",
+   "children": [
+    "n60",
+    "n61",
+    "n62",
+    "n63",
+    "n64",
+    "n65",
+    "n66",
+    "n67"
+   ],
+   "files": []
+  },
+  "n60": {
+   "title": "مدني",
+   "children": [],
+   "files": [
+    {
+     "chat": "@FolasogBB",
+     "msg": 2669
+    },
+    {
+     "chat": "@Youssefasc",
+     "msg": 406
+    },
+    {
+     "chat": "@Youssefasc",
+     "msg": 407
+    }
+   ]
+  },
+  "n61": {
+   "title": "قانون العمل",
+   "children": [],
+   "files": [
+    {
+     "chat": "@FolasogBB",
+     "msg": 2671
+    }
+   ]
+  },
+  "n62": {
+   "title": "الجنائي",
+   "children": [],
+   "files": [
+    {
+     "chat": "@FolasogBB",
+     "msg": 2635
+    }
+   ]
+  },
+  "n63": {
+   "title": "الدولي الخاص",
+   "children": [],
+   "files": [
+    {
+     "chat": "@FolasogBB",
+     "msg": 2639
+    }
+   ]
+  },
+  "n64": {
+   "title": "المالية",
+   "children": [],
+   "files": [
+    {
+     "chat": "@FolasogBB",
+     "msg": 2631
+    }
+   ]
+  },
+  "n65": {
+   "title": "الشريعة الاسلامية",
+   "children": [],
+   "files": [
+    {
+     "chat": "@FolasogBB",
+     "msg": 2632
+    },
+    {
+     "chat": "@FolasogBB",
+     "msg": 2633
+    }
+   ]
+  },
+  "n66": {
+   "title": "المرافعات",
+   "children": [],
+   "files": [
+    {
+     "chat": "@FolasogBB",
+     "msg": 2647
+    },
+    {
+     "chat": "@FolasogBB",
+     "msg": 2646
+    }
+   ]
+  },
+  "n67": {
+   "title": "الاداري",
+   "children": [],
+   "files": [
+    {
+     "chat": "@FolasogBB",
+     "msg": 2634
+    }
+   ]
+  },
+  "n68": {
+   "title": "مجموعة ج",
+   "children": [
+    "n69",
+    "n70",
+    "n71",
+    "n72",
+    "n73",
+    "n74",
+    "n75"
+   ],
+   "files": []
+  },
+  "n69": {
+   "title": "مدني",
+   "children": [],
+   "files": [
+    {
+     "chat": "@FolasogCC",
+     "msg": 1809
+    },
+    {
+     "chat": "@Youssefasc",
+     "msg": 410
+    },
+    {
+     "chat": "@Youssefasc",
+     "msg": 411
+    }
+   ]
+  },
+  "n70": {
+   "title": "قانون العمل",
+   "children": [],
+   "files": [
+    {
+     "chat": "@FolasogCC",
+     "msg": 1810
+    },
+    {
+     "chat": "@Youssefasc",
+     "msg": 409
+    }
+   ]
+  },
+  "n71": {
+   "title": "الجنائي",
+   "children": [],
+   "files": []
+  },
+  "n72": {
+   "title": "الدولي الخاص",
+   "children": [],
+   "files": [
+    {
+     "chat": "@FolasogCC",
+     "msg": 1802
+    },
+    {
+     "chat": "@Youssefasc",
+     "msg": 408
+    },
+    {
+     "chat": "@FolasogCC",
+     "msg": 1800
+    }
+   ]
+  },
+  "n73": {
+   "title": "المالية",
+   "children": [],
+   "files": [
+    {
+     "chat": "@Youssefasc",
+     "msg": 412
+    }
+   ]
+  },
+  "n74": {
+   "title": "الشريعة الاسلامية",
+   "children": [],
+   "files": []
+  },
+  "n75": {
+   "title": "الاداري",
+   "children": [],
+   "files": [
+    {
+     "chat": "@FolasogCC",
+     "msg": 1803
+    }
+   ]
+  },
+  "n76": {
+   "title": "الفرقة الرابعة",
+   "children": [],
+   "files": []
+  }
+ },
+ "next": 77
+}

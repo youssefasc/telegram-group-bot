@@ -261,6 +261,7 @@ def admin_home_kb(data):
         [InlineKeyboardButton("📊 الإحصائيات", callback_data="admin_stats")],
         [InlineKeyboardButton("💬 رسالة الترحيب في الخاص", callback_data="admin_welcome")],
         [InlineKeyboardButton("🤖 الردود التلقائية", callback_data="admin_replies")],
+        [InlineKeyboardButton("📚 مكتبة الكتب", callback_data="alib:root")],
         [InlineKeyboardButton("👥 إدارة المجموعات", callback_data="admin_groups")],
         [InlineKeyboardButton("📢 إدارة القنوات", callback_data="admin_channels")],
         [InlineKeyboardButton("📢 برودكاست", callback_data="admin_broadcast_menu")],
@@ -279,13 +280,30 @@ async def show_admin_home(update, context, data=None):
     else:
         await update.message.reply_text(text, reply_markup=kb, parse_mode="Markdown")
 
+# ==================== ADMIN COMMAND ====================
+async def admin_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """لوحة التحكم بتفتح بـ /admin بس، ولحساب الأدمن بس"""
+    data = load()
+    if not is_admin(update.effective_user.id, data):
+        return await start(update, context)
+    context.user_data.pop("waiting", None)
+    await show_admin_home(update, context, data)
+
+def extra_user_buttons(data):
+    rows = []
+    try:
+        import library
+        b = library.user_button(data)
+        if b:
+            rows.append(b)
+    except Exception as e:
+        logger.error(f"extra buttons: {e}")
+    return rows
+
 # ==================== START ====================
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     data = load()
-    if is_admin(user.id, data):
-        await show_admin_home(update, context, data)
-        return
     if is_banned(user.id, data):
         await update.message.reply_text("⛔ أنت محظور من استخدام هذا البوت.")
         return
@@ -297,6 +315,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     for btn in welcome["buttons"]:
         if btn.get("url"):
             keyboard.append([InlineKeyboardButton(btn["text"], url=btn["url"])])
+    keyboard.extend(extra_user_buttons(data))
     keyboard.append([InlineKeyboardButton("📝 إرسال اقتراح أو شكوى", callback_data="send_suggestion")])
     kb = InlineKeyboardMarkup(keyboard)
     await update.message.reply_text(welcome["text"], reply_markup=kb, parse_mode="Markdown")
@@ -520,6 +539,7 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         for btn in welcome["buttons"]:
             if btn.get("url"):
                 keyboard.append([InlineKeyboardButton(btn["text"], url=btn["url"])])
+        keyboard.extend(extra_user_buttons(data))
         keyboard.append([InlineKeyboardButton("📝 إرسال اقتراح أو شكوى", callback_data="send_suggestion")])
         await query.edit_message_text(welcome["text"], reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
         return
@@ -1217,6 +1237,12 @@ async def handle_private_message(update: Update, context: ContextTypes.DEFAULT_T
     data = load()
     waiting = context.user_data.get("waiting", "")
 
+    # ===== مدخلات المكتبة =====
+    if is_admin(user.id, data) and waiting.startswith("lib_"):
+        import library
+        await library.handle_input(update, context, data, waiting)
+        return
+
     # ===== برودكاست موجّه (forward) =====
     if is_admin(user.id, data) and waiting.startswith("broadcast_fwd_"):
         context.user_data.pop("waiting")
@@ -1504,6 +1530,7 @@ async def handle_private_message(update: Update, context: ContextTypes.DEFAULT_T
     for btn in welcome["buttons"]:
         if btn.get("url"):
             keyboard.append([InlineKeyboardButton(btn["text"], url=btn["url"])])
+    keyboard.extend(extra_user_buttons(data))
     keyboard.append([InlineKeyboardButton("📝 إرسال اقتراح أو شكوى", callback_data="send_suggestion")])
     await update.message.reply_text(welcome["text"], reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
 
@@ -1982,9 +2009,20 @@ async def handle_left_member_message(update: Update, context: ContextTypes.DEFAU
     save(data)
 
 # ==================== MAIN ====================
+async def library_cmd(update, context):
+    import library
+    data = load()
+    lib = library.get_lib(data)
+    text, kb = library.user_view(lib, "root")
+    await update.message.reply_text(text, reply_markup=kb, parse_mode="Markdown")
+
 def build_app():
     app = Application.builder().token(BOT_TOKEN).build()
+    import library
     app.add_handler(CommandHandler("start", start, filters=filters.ChatType.PRIVATE))
+    app.add_handler(CommandHandler("admin", admin_command, filters=filters.ChatType.PRIVATE))
+    app.add_handler(CommandHandler("books", lambda u, c: library_cmd(u, c), filters=filters.ChatType.PRIVATE))
+    app.add_handler(CallbackQueryHandler(library.callback, pattern=r"^(lib:|alib)"))
     app.add_handler(CallbackQueryHandler(handle_callback))
     app.add_handler(MessageHandler(filters.ChatType.PRIVATE & ~filters.COMMAND, handle_private_message))
     app.add_handler(MessageHandler(filters.ChatType.GROUPS & ~filters.StatusUpdate.ALL, handle_group_message))
