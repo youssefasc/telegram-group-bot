@@ -267,6 +267,9 @@ async def _send_photos(context, chat_id, b, caption, retry_cb=None):
     changed = False
     for i, u in enumerate(urls):
         cap = caption if len(urls) == 1 else f"{caption} ({i + 1}/{len(urls)})"
+        if not u.startswith("http"):
+            await context.bot.send_photo(chat_id, u, caption=cap)
+            continue
         if u in cache:
             try:
                 await context.bot.send_photo(chat_id, cache[u], caption=cap)
@@ -424,6 +427,48 @@ async def callback(update, context):
         a["pages"][pid]["buttons"] = [row for row in rows if row]
         core.save(data)
         await show_buttons(q, a, pid)
+    elif cb.startswith("aansb:"):
+        _, pid, r, c = cb.split(":")
+        await show_btn(q, a, pid, int(r), int(c))
+    elif cb.startswith("aansb_") or cb.startswith("aansp_addup:"):
+        parts = cb.split(":")
+        act = parts[0][6:]
+        if cb.startswith("aansp_addup:"):
+            pid = parts[1]
+            context.user_data["waiting"] = f"ans_addup:{pid}"
+            await core.safe_edit(q, "📎 ابعت الصورة أو الملف، واكتب في الكابشن اسم الزرار:",
+                                 reply_markup=KB([[B("❌ إلغاء", callback_data=f"aansp:{pid}")]]), parse_mode=None)
+            return
+        pid, r, c = parts[1], int(parts[2]), int(parts[3])
+        btns = a["pages"][pid]["buttons"]
+        b = btns[r][c]
+        k = f"{pid}:{r}:{c}"
+        back = KB([[B("❌ إلغاء", callback_data=f"aansb:{k}")]])
+        if act == "name":
+            context.user_data["waiting"] = f"ans_bname:{k}"
+            await core.safe_edit(q, f"✏️ الاسم الحالي: {b['text']}\n\nابعت الاسم الجديد:", reply_markup=back, parse_mode=None)
+        elif act == "url":
+            context.user_data["waiting"] = f"ans_burl:{k}"
+            await core.safe_edit(q, f"🔗 الرابط الحالي: {b.get('url', 'مفيش')}\n\nابعت الرابط الجديد:", reply_markup=back, parse_mode=None)
+        elif act in ("up", "upadd"):
+            context.user_data["waiting"] = f"ans_b{act}:{k}"
+            await core.safe_edit(q, "🖼️ ابعت الصورة أو الملف دلوقتي:", reply_markup=back, parse_mode=None)
+        elif act == "style":
+            b["style"] = STYLES[(STYLES.index(b.get("style")) + 1) % len(STYLES)]
+            if not b["style"]:
+                b.pop("style")
+            core.save(data)
+            await show_btn(q, a, pid, r, c)
+        elif act == "mv":
+            nr, nc = _move(btns, r, c, parts[4])
+            a["pages"][pid]["buttons"] = [x for x in btns if x]
+            core.save(data)
+            await show_btn(q, a, pid, nr, nc)
+        elif act == "del":
+            btns[r].pop(c)
+            a["pages"][pid]["buttons"] = [x for x in btns if x]
+            core.save(data)
+            await show_page(q, a, pid)
     elif cb.startswith("aansp_prev:"):
         pid = cb[11:]
         p = a["pages"][pid]
@@ -437,6 +482,7 @@ def _tr(a, tid):
 async def show_list(q, a):
     rows = [[B(("✅ " if t.get("on", True) else "⏸️ ") + "، ".join(t["keywords"][:3])[:40], callback_data=f"aanst:{t['id']}")]
             for t in a["triggers"]]
+    rows.insert(0, [B("📝 تعديل قايمة الكلمات (كل الصفحات)", callback_data="aansp:p_words")])
     rows.append([B("➕ رد جديد", callback_data="aans_new")])
     rows.append([B(f"الردود الذكية: {'✅ شغالة' if a.get('enabled', True) else '❌ متوقفة'}", callback_data="aans_toggle")])
     rows.append([B("🔙 لوحة التحكم", callback_data="admin_home")])
@@ -467,23 +513,20 @@ def _page_parents(a, pid):
     return None
 
 
+def _kind(b):
+    return ("🔗" if b.get("url") else "📄" if b.get("page") else "🖼️" if b.get("photo") else
+            "📎" if b.get("file") else "❌" if b.get("delete") else "•")
+
+
 async def show_page(q, a, pid):
     p = a["pages"][pid]
-    subs = []
-    for row in p.get("buttons", []):
-        for b in row:
-            if b.get("page") and b["page"] in a["pages"] and b["page"] != pid:
-                subs.append(b)
-    rows = [
-        [B("✏️ تعديل النص", callback_data=f"aansp_text:{pid}")],
-        [B("🔗 إضافة أزرار روابط", callback_data=f"aansp_addurl:{pid}")],
-        [B("📄 إضافة زر لصفحة جديدة", callback_data=f"aansp_addpage:{pid}"),
-         B("📎 إضافة زر ملف", callback_data=f"aansp_addfile:{pid}")],
-        [B("❌ إضافة زر حذف الرسالة", callback_data=f"aansp_adddel:{pid}")],
-        [B("🗑️ حذف زر", callback_data=f"aansp_btns:{pid}"), B("👁️ معاينة", callback_data=f"aansp_prev:{pid}")],
+    rows = [[B("✏️ تعديل نص الرسالة", callback_data=f"aansp_text:{pid}"), B("👁️ معاينة", callback_data=f"aansp_prev:{pid}")]]
+    for r, row in enumerate(p.get("buttons", [])):
+        rows.append([B(f"{_kind(b)} {b['text']}"[:30], callback_data=f"aansb:{pid}:{r}:{c}") for c, b in enumerate(row)])
+    rows += [
+        [B("➕ أزرار روابط", callback_data=f"aansp_addurl:{pid}"), B("➕ زر لصفحة جديدة", callback_data=f"aansp_addpage:{pid}")],
+        [B("➕ زر ملف/صورة", callback_data=f"aansp_addup:{pid}"), B("➕ زر حذف الرسالة", callback_data=f"aansp_adddel:{pid}")],
     ]
-    for b in subs[:12]:
-        rows.append([B(f"📄 تعديل صفحة: {b['text']}"[:60], callback_data=f"aansp:{b['page']}")])
     par = _page_parents(a, pid)
     owner = next((t["id"] for t in a["triggers"] if t["page"] == pid), None)
     if par:
@@ -491,9 +534,72 @@ async def show_page(q, a, pid):
     elif owner:
         rows.append([B("🔙 رجوع", callback_data=f"aanst:{owner}")])
     rows.append([B("🏠 كل الردود", callback_data="aans")])
-    n = sum(len(r) for r in p.get("buttons", []))
-    await core.safe_edit(q, f"📝 *الصفحة:*\n\n{p['text'][:700]}\n\n🔘 عدد الأزرار: {n}",
+    await core.safe_edit(q, f"📝 الرسالة:\n\n{p['text'][:700]}\n\n👇 اضغط على أي زرار عشان تعدّله (الاسم، الرابط، الملف، اللون، المكان):",
                          reply_markup=KB(rows), parse_mode=None)
+
+
+STYLES = [None, "primary", "success", "danger"]
+STYLE_NAME = {None: "تلقائي", "primary": "🔵 أزرق", "success": "🟢 أخضر", "danger": "🔴 أحمر"}
+
+
+async def show_btn(q, a, pid, r, c):
+    p = a["pages"][pid]
+    b = p["buttons"][r][c]
+    k = f"{pid}:{r}:{c}"
+    desc = {"🔗": f"رابط: {b.get('url')}", "📄": "بيفتح صفحة", "🖼️": f"صور: {len(b.get('photo', []))}",
+            "📎": "ملف", "❌": "بيحذف الرسالة"}.get(_kind(b), "")
+    rows = [[B("✏️ تغيير الاسم", callback_data=f"aansb_name:{k}")]]
+    if b.get("page"):
+        rows.append([B("📄 تعديل الصفحة اللي بيفتحها", callback_data=f"aansp:{b['page']}")])
+    if not b.get("delete") and not b.get("page"):
+        rows.append([B("🔗 خليه رابط / غيّر الرابط", callback_data=f"aansb_url:{k}")])
+        rows.append([B("🖼️ ارفع صورة/ملف بداله", callback_data=f"aansb_up:{k}")])
+        if b.get("photo"):
+            rows.append([B("➕ إضافة صورة كمان", callback_data=f"aansb_upadd:{k}")])
+    rows.append([B(f"🎨 اللون: {STYLE_NAME.get(b.get('style'))}", callback_data=f"aansb_style:{k}")])
+    rows.append([B("⬆️ لفوق", callback_data=f"aansb_mv:{k}:u"), B("⬇️ لتحت", callback_data=f"aansb_mv:{k}:d")])
+    rows.append([B("➡️ يمين", callback_data=f"aansb_mv:{k}:l"), B("⬅️ شمال", callback_data=f"aansb_mv:{k}:r")])
+    rows.append([B("↩️ في صف لوحده", callback_data=f"aansb_mv:{k}:s"), B("↪️ ضمه للصف اللي فوق", callback_data=f"aansb_mv:{k}:j")])
+    rows.append([B("🗑️ حذف الزرار", callback_data=f"aansb_del:{k}")])
+    rows.append([B("🔙 رجوع للرسالة", callback_data=f"aansp:{pid}")])
+    await core.safe_edit(q, f"🔘 الزرار: {b['text']}\n{desc}", reply_markup=KB(rows), parse_mode=None)
+
+
+def _move(btns, r, c, d):
+    """يرجع (r, c) الجديد. تليجرام بيعرض الصف من الشمال لليمين."""
+    row = btns[r]
+    b = row[c]
+    if d == "l" and c < len(row) - 1:  # يمين = آخر الصف
+        row[c], row[c + 1] = row[c + 1], row[c]
+        return r, c + 1
+    if d == "r" and c > 0:
+        row[c], row[c - 1] = row[c - 1], row[c]
+        return r, c - 1
+    if d in ("u", "d"):
+        if len(row) == 1:
+            t = r - 1 if d == "u" else r + 1
+            if 0 <= t < len(btns):
+                btns[r], btns[t] = btns[t], btns[r]
+                return t, 0
+            return r, c
+        row.pop(c)  # بيطلع في صف لوحده فوق/تحت صفه
+        if d == "u":
+            btns.insert(r, [b])
+            return r, 0
+        btns.insert(r + 1, [b])
+        return r + 1, 0
+    if d == "s" and len(row) > 1:
+        row.pop(c)
+        btns.insert(r + 1, [b])
+        return r + 1, 0
+    if d == "j" and r > 0:
+        row.pop(c)
+        btns[r - 1].append(b)
+        nr = r - 1
+        if not row:
+            btns.pop(r)
+        return nr, len(btns[nr]) - 1
+    return r, c
 
 
 async def show_buttons(q, a, pid):
@@ -537,8 +643,66 @@ async def handle_input(update, context, data, waiting):
     def to(cbd, label="🔙 رجوع"):
         return KB([[B(label, callback_data=cbd)]])
 
+    media = None
+    if msg.photo:
+        media = {"file_id": msg.photo[-1].file_id, "type": "photo"}
+    elif msg.document:
+        media = {"file_id": msg.document.file_id, "type": "document"}
+    elif msg.video:
+        media = {"file_id": msg.video.file_id, "type": "video"}
+    elif msg.audio:
+        media = {"file_id": msg.audio.file_id, "type": "audio"}
+    elif msg.voice:
+        media = {"file_id": msg.voice.file_id, "type": "voice"}
+
+    if waiting.startswith(("ans_bup:", "ans_bupadd:", "ans_addup:")):
+        if not media:
+            await msg.reply_text("⚠️ ابعت صورة أو ملف")
+            return
+        if waiting.startswith("ans_addup:"):
+            pid = waiting[10:]
+            name = (msg.caption or "📎 الملف").strip()
+            nb = {"text": name, "photo": [media["file_id"]]} if media["type"] == "photo" else {"text": name, "file": media}
+            btns = a["pages"][pid].setdefault("buttons", [])
+            pos = len(btns) - (1 if btns and any(x.get("delete") for x in btns[-1]) else 0)
+            btns.insert(pos, [nb])
+            back = f"aansp:{pid}"
+        else:
+            kind, k = waiting.split(":", 1)
+            pid, r, c = k.split(":")
+            b = a["pages"][pid]["buttons"][int(r)][int(c)]
+            for x in ("url", "file", "page"):
+                b.pop(x, None)
+            if media["type"] == "photo":
+                old = [x for x in b.get("photo", []) if x and not x.startswith("http")] if kind == "ans_bupadd" else []
+                b["photo"] = old + [media["file_id"]]
+            else:
+                b.pop("photo", None)
+                b["file"] = media
+            back = f"aansb:{k}"
+        context.user_data.pop("waiting", None)
+        core.save(data)
+        await msg.reply_text("✅ اتحفظ", reply_markup=to(back))
+        return
+
     if not text:
         await msg.reply_text("⚠️ ابعت نص")
+        return
+
+    if waiting.startswith("ans_bname:") or waiting.startswith("ans_burl:"):
+        kind, k = waiting.split(":", 1)
+        pid, r, c = k.split(":")
+        b = a["pages"][pid]["buttons"][int(r)][int(c)]
+        if kind == "ans_bname":
+            b["text"] = text
+        else:
+            u = text if text.startswith(("http", "tg://")) else "https://" + text
+            for x in ("file", "photo", "page", "photo_ids"):
+                b.pop(x, None)
+            b["url"] = u
+        context.user_data.pop("waiting", None)
+        core.save(data)
+        await msg.reply_text("✅ اتحفظ", reply_markup=to(f"aansb:{k}"))
         return
 
     if waiting == "ans_new":
