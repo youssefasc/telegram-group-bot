@@ -31,7 +31,7 @@ _IKB.to_dict = _styled_to_dict
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, ChatPermissions
 from telegram.ext import (
     Application, CommandHandler, MessageHandler,
-    filters, ContextTypes, CallbackQueryHandler, ChatMemberHandler
+    filters, ContextTypes, CallbackQueryHandler, ChatMemberHandler, TypeHandler
 )
 
 logging.basicConfig(format="%(asctime)s - %(levelname)s - %(message)s", level=logging.INFO)
@@ -287,6 +287,7 @@ def admin_home_kb(data):
         [InlineKeyboardButton("💬 رسالة الترحيب في الخاص", callback_data="admin_welcome")],
         [InlineKeyboardButton("💡 الردود الذكية (كلمات ← رد)", callback_data="aans")],
         [InlineKeyboardButton("📚 مكتبة الكتب", callback_data="alib:root")],
+        [InlineKeyboardButton("🔒 الاشتراك الإجباري", callback_data="afs")],
         [InlineKeyboardButton("👥 إدارة المجموعات", callback_data="admin_groups")],
         [InlineKeyboardButton("📢 إدارة القنوات", callback_data="admin_channels")],
         [InlineKeyboardButton("📢 برودكاست", callback_data="admin_broadcast_menu")],
@@ -1322,6 +1323,12 @@ async def handle_private_message(update: Update, context: ContextTypes.DEFAULT_T
         await answers.handle_input(update, context, data, waiting)
         return
 
+    # ===== مدخلات الاشتراك الإجباري =====
+    if is_admin(user.id, data) and waiting.startswith("fs_"):
+        import forcesub
+        await forcesub.handle_input(update, context, data, waiting)
+        return
+
     # ===== مدخلات المكتبة =====
     if is_admin(user.id, data) and waiting.startswith("lib_"):
         import library
@@ -2094,6 +2101,9 @@ async def library_cmd(update, context):
 def build_app():
     app = Application.builder().token(BOT_TOKEN).build()
     import library
+    import forcesub
+    app.add_handler(TypeHandler(Update, forcesub.gate), group=-2)
+    app.add_handler(CallbackQueryHandler(forcesub.admin_cb, pattern=r"^afs"))
     app.add_handler(CommandHandler("start", start, filters=filters.ChatType.PRIVATE))
     app.add_handler(CommandHandler("admin", admin_command, filters=filters.ChatType.PRIVATE))
     app.add_handler(CommandHandler("books", lambda u, c: library_cmd(u, c), filters=filters.ChatType.PRIVATE))
