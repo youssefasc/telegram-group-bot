@@ -224,6 +224,16 @@ def get_channel(data, chat_id):
                 data["channels"][cid][key] = val
     return data["channels"][cid]
 
+def clean_groups(data):
+    """يشيل من المجموعات أي قناة اتسجلت غلط."""
+    chs = data.get("channels", {})
+    gs = data.get("groups", {})
+    bad = [k for k in gs if k in chs or not k.startswith("-100") and not k.startswith("-")]
+    for k in bad:
+        gs.pop(k, None)
+    return len(bad)
+
+
 def get_group(data, chat_id):
     gid = str(chat_id)
     if gid not in data.get("groups", {}):
@@ -1758,6 +1768,8 @@ async def handle_member_update(update: Update, context: ContextTypes.DEFAULT_TYP
     if not result:
         return
     chat = result.chat
+    if chat.type == "channel":  # القنوات ليها قسم لوحدها، متتسجلش كمجموعات
+        return
     data = load()
     gid = str(chat.id)
     g = get_group(data, gid)
