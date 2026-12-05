@@ -259,6 +259,13 @@ def _fetch(url):
         return r.read()
 
 
+async def _send_src(context, chat_id, srcs, caption):
+    from telegram import InputMediaPhoto
+    if len(srcs) == 1:
+        return [await context.bot.send_photo(chat_id, srcs[0], caption=caption)]
+    return await context.bot.send_media_group(chat_id, [InputMediaPhoto(x, caption=caption if i == 0 else None) for i, x in enumerate(srcs)])
+
+
 async def _send_photos(context, chat_id, b, caption):
     """أول مرة: البوت ينزّل الصورة ويرفعها ويحفظ file_id، بعد كده بتتبعت فورًا."""
     import asyncio
@@ -270,13 +277,14 @@ async def _send_photos(context, chat_id, b, caption):
         else:
             await context.bot.send_media_group(chat_id, [InputMediaPhoto(x, caption=caption if i == 0 else None) for i, x in enumerate(ids)])
         return
-    raws = await asyncio.gather(*[asyncio.to_thread(_fetch, u) for u in b["photo"]])
-    if len(raws) == 1:
-        m = await context.bot.send_photo(chat_id, raws[0], caption=caption)
-        new = [m.photo[-1].file_id]
-    else:
-        ms = await context.bot.send_media_group(chat_id, [InputMediaPhoto(x, caption=caption if i == 0 else None) for i, x in enumerate(raws)])
-        new = [m.photo[-1].file_id for m in ms]
+    srcs = list(b["photo"])  # الأول: تليجرام نفسه يسحب الصورة من اللينك
+    try:
+        ms = await _send_src(context, chat_id, srcs, caption)
+    except Exception as e:
+        core.logger.warning(f"photo by url failed: {e}")
+        raws = await asyncio.gather(*[asyncio.to_thread(_fetch, u) for u in srcs])
+        ms = await _send_src(context, chat_id, raws, caption)
+    new = [m.photo[-1].file_id for m in ms]
     data = core.load()
     for p in get(data)["pages"].values():
         for row in p.get("buttons", []):
