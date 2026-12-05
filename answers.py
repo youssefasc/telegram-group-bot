@@ -49,7 +49,7 @@ def _seed():
         [{"text": "النتائج المحجوبة (إنجليزي)", "url": "https://forms.gle/gPi5CuQzSyahgu2N9"}, {"text": "النتائج المحجوبة (عربي)", "url": "https://forms.gle/U2nruoG3QbwKape26"}],
         [DEL]]}
     P["p_contact"] = {"text": "📞 التواصل مع كلية الحقوق\n\n☎️ 0235688638\n☎️ 0235674717\n☎️ 0235688749\n📠 فاكس: 0235727187\n📧 f.law@law.cu.edu.eg\n📍 كلية الحقوق - جامعة القاهرة - الأورمان - الجيزة", "buttons": [
-        [{"text": "📘 صفحة الكلية على فيسبوك", "url": "https://www.facebook.com/Official.facultyoflawcairouniversity/"}], [DEL]]}
+        [DEL]]}
     P["p_mil"] = {"text": "اضغط على الازرار فى الاسفل بالترتيب لمعرفة جميع التفاصيل", "buttons": [
         [{"text": "قالب العسكرية", "file": {"chat": "@Youssefasc", "msg": 150}}, {"text": "روابط التسجيل والدخول", "page": "p_mil_links"}],
         [{"text": "دليل الطالب للتقدم للعسكرية", "file": {"chat": "@fer2aadd", "msg": 601}}],
@@ -120,11 +120,11 @@ def get(data):
             a["pages"][pid] = {"text": v, "buttons": []}
             a["triggers"].append({"id": tid, "keywords": [k], "page": pid, "where": "private", "on": True})
         data["answers"] = a
-    if data["answers"].get("v", 1) < 5:
+    if data["answers"].get("v", 1) < 6:
         seed = _seed()["pages"]
         for k in ("p_sh2on", "p_fees", "p_mil_links", "p_links", "p_table", "p_appeal", "p_contact"):
             data["answers"]["pages"][k] = seed[k]
-        data["answers"]["v"] = 5
+        data["answers"]["v"] = 6
     for p in data["answers"]["pages"].values():
         for row in p.get("buttons", []):
             for b in row:
