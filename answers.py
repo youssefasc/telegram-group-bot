@@ -252,46 +252,43 @@ async def on_message(update, context):
 
 
 # ==================== صور (جداول) ====================
-def _fetch(url):
-    import urllib.request
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=25) as r:
-        return r.read()
-
-
-async def _send_src(context, chat_id, srcs, caption):
-    from telegram import InputMediaPhoto
-    if len(srcs) == 1:
-        return [await context.bot.send_photo(chat_id, srcs[0], caption=caption)]
-    return await context.bot.send_media_group(chat_id, [InputMediaPhoto(x, caption=caption if i == 0 else None) for i, x in enumerate(srcs)])
+PHOTO_CACHE_KEY = "photo_cache"
 
 
 async def _send_photos(context, chat_id, b, caption):
-    """أول مرة: البوت ينزّل الصورة ويرفعها ويحفظ file_id، بعد كده بتتبعت فورًا."""
+    """كل صورة بتتبعت لوحدها. لو اتبعتت قبل كده بتطلع فورًا من الكاش (file_id).
+    لو لأ: تليجرام بيسحبها من موقع الكلية (بنعيد المحاولة لأن الموقع بيقع ويقوم)."""
     import asyncio
-    from telegram import InputMediaPhoto
-    ids = b.get("photo_ids") or []
-    if len(ids) == len(b["photo"]):
-        if len(ids) == 1:
-            await context.bot.send_photo(chat_id, ids[0], caption=caption)
-        else:
-            await context.bot.send_media_group(chat_id, [InputMediaPhoto(x, caption=caption if i == 0 else None) for i, x in enumerate(ids)])
-        return
-    srcs = list(b["photo"])  # الأول: تليجرام نفسه يسحب الصورة من اللينك
-    try:
-        ms = await _send_src(context, chat_id, srcs, caption)
-    except Exception as e:
-        core.logger.warning(f"photo by url failed: {e}")
-        raws = await asyncio.gather(*[asyncio.to_thread(_fetch, u) for u in srcs])
-        ms = await _send_src(context, chat_id, raws, caption)
-    new = [m.photo[-1].file_id for m in ms]
     data = core.load()
-    for p in get(data)["pages"].values():
-        for row in p.get("buttons", []):
-            for x in row:
-                if x.get("photo") == b["photo"]:
-                    x["photo_ids"] = new
-    core.save(data)
+    cache = data.setdefault(PHOTO_CACHE_KEY, {})
+    urls = list(b["photo"])
+    changed = False
+    for i, u in enumerate(urls):
+        cap = caption if len(urls) == 1 else f"{caption} ({i + 1}/{len(urls)})"
+        if u in cache:
+            try:
+                await context.bot.send_photo(chat_id, cache[u], caption=cap)
+                continue
+            except Exception:
+                cache.pop(u, None)
+        sent = None
+        for attempt in range(5):
+            try:
+                sent = await context.bot.send_photo(chat_id, u, caption=cap)
+                break
+            except Exception as e:
+                core.logger.warning(f"photo try {attempt + 1} failed: {e}")
+                await asyncio.sleep(1.2)
+        if sent:
+            cache[u] = sent.photo[-1].file_id
+            changed = True
+        else:
+            await context.bot.send_message(chat_id, f"⏳ موقع الكلية مهنّج دلوقتي، افتح الجدول من هنا:\n{u}",
+                                           reply_markup=KB([[B("🔄 جرب تاني", callback_data=context._ansf_cb)]]) if getattr(context, "_ansf_cb", None) else None)
+    if changed:
+        fresh = core.load()
+        fresh.setdefault(PHOTO_CACHE_KEY, {}).update(cache)
+        core.save(fresh)
 
 
 # ==================== CALLBACKS ====================
@@ -325,6 +322,7 @@ async def callback(update, context):
             b = a["pages"][pid]["buttons"][int(r)][int(c)]
             await q.answer("📤 جاري الإرسال...")
             if b.get("photo"):
+                context._ansf_cb = cb
                 await _send_photos(context, q.message.chat_id, b, b["text"])
                 return
             f = b["file"]
