@@ -434,7 +434,8 @@ def import_forward(data, msg):
                 hits += 1
                 where.append(n["title"])
     # نفس الملف ممكن يكون مستخدم في الردود الذكية
-    a = data.get("answers")
+    import answers as _ans
+    a = _ans.get(data)
     if a:
         for p in a.get("pages", {}).values():
             for row in p.get("buttons", []):
