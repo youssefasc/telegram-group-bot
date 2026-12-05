@@ -85,23 +85,33 @@ async def send_file(bot, chat_id, f, caption):
 
 
 async def send_files(bot, chat_id, files, caption):
+    """الملفات بتتنسخ من رسالة القناة وتتبعت للطالب جوه الشات (مش لينك).
+    شرط: البوت يكون عضو/أدمن في القناة اللي فيها الملف."""
     ok = 0
-    failed_links = []
+    failed = []
     for f in files:
         try:
             await send_file(bot, chat_id, f, caption)
             ok += 1
         except Exception as e:
             core.logger.warning(f"library send failed {f}: {e}")
-            if "chat" in f:
-                failed_links.append(f"https://t.me/{f['chat'].lstrip('@')}/{f['msg']}")
-    if failed_links:
-        # لو البوت مقدرش ينسخ الملف، يبعت رابطه بدل ما الطالب ميوصلهوش حاجة
+            failed.append((f, str(e)))
+    if failed:
         try:
-            await bot.send_message(chat_id, "📎 افتح الملفات من هنا:",
-                                   reply_markup=KB([[B(f"📄 ملف {i+1}", url=u)] for i, u in enumerate(failed_links)]))
-        except Exception as e:
-            core.logger.warning(f"library link fallback failed: {e}")
+            await bot.send_message(chat_id, "⚠️ في ملف مش متاح دلوقتي، وجاري إصلاحه. جرب تاني بعد شوية 🙏")
+        except Exception:
+            pass
+        # تنبيه للأدمن بالملف اللي فيه مشكلة
+        lines = []
+        for f, err in failed[:10]:
+            where = f"https://t.me/{f['chat'].lstrip('@')}/{f['msg']}" if "chat" in f else f.get("name", "ملف مرفوع")
+            hint = "البوت مش عضو في القناة دي — ضيفه أدمن فيها" if "not found" in err.lower() or "chat not found" in err.lower() else err[:80]
+            lines.append(f"• {where}\n  ↳ {hint}")
+        try:
+            await bot.send_message(core.ADMIN_ID, "📚⚠️ ملف في المكتبة مبعتش لطالب:\n\n" + "\n".join(lines),
+                                   disable_web_page_preview=True)
+        except Exception:
+            pass
     return ok
 
 
