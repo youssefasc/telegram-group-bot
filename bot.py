@@ -1189,6 +1189,25 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await show_admin_home(update, context, data)
 
 # ==================== MESSAGES (PRIVATE) ====================
+
+async def _parallel_send(ids, send_one, per_second=25):
+    """إرسال بالتوازي (حوالي 25 رسالة في الثانية = حد تيليجرام) من غير ما يعطل البوت"""
+    import asyncio
+    ok = bad = 0
+    ids = list(ids)
+    for i in range(0, len(ids), per_second):
+        chunk = ids[i:i + per_second]
+        res = await asyncio.gather(*(send_one(int(c)) for c in chunk), return_exceptions=True)
+        for c, r in zip(chunk, res):
+            if isinstance(r, Exception):
+                logger.warning(f"Broadcast failed to {c}: {r}")
+                bad += 1
+            else:
+                ok += 1
+        if i + per_second < len(ids):
+            await asyncio.sleep(1)
+    return ok, bad
+
 async def handle_private_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     msg = update.message
@@ -1237,32 +1256,28 @@ async def handle_private_message(update: Update, context: ContextTypes.DEFAULT_T
             elif orig_name:
                 fwd_header = "👤 Forwarded from " + orig_name + "\n\n"
 
-        for chat_id in targets_list:
-            try:
-                if fwd_header and msg.text:
-                    await context.bot.send_message(
-                        chat_id=int(chat_id),
-                        text=fwd_header + msg.text,
-                        parse_mode="Markdown"
-                    )
-                elif fwd_header and (msg.photo or msg.video or msg.document):
-                    await context.bot.copy_message(
-                        chat_id=int(chat_id),
-                        from_chat_id=msg.chat_id,
-                        message_id=msg.message_id,
-                        caption=fwd_header + (msg.caption or ""),
-                        parse_mode="Markdown"
-                    )
-                else:
-                    await context.bot.forward_message(
-                        chat_id=int(chat_id),
-                        from_chat_id=msg.chat_id,
-                        message_id=msg.message_id
-                    )
-                sent += 1
-            except Exception as e:
-                logger.warning(f"Fwd broadcast failed to {chat_id}: {e}")
-                failed += 1
+        async def _send_one(chat_id):
+            if fwd_header and msg.text:
+                await context.bot.send_message(
+                    chat_id=chat_id,
+                    text=fwd_header + msg.text,
+                    parse_mode="Markdown"
+                )
+            elif fwd_header and (msg.photo or msg.video or msg.document):
+                await context.bot.copy_message(
+                    chat_id=chat_id,
+                    from_chat_id=msg.chat_id,
+                    message_id=msg.message_id,
+                    caption=fwd_header + (msg.caption or ""),
+                    parse_mode="Markdown"
+                )
+            else:
+                await context.bot.forward_message(
+                    chat_id=chat_id,
+                    from_chat_id=msg.chat_id,
+                    message_id=msg.message_id
+                )
+        sent, failed = await _parallel_send(targets_list, _send_one)
 
         data["stats"]["broadcasts"] = data["stats"].get("broadcasts", 0) + 1
         save(data)
@@ -1320,18 +1335,14 @@ async def handle_private_message(update: Update, context: ContextTypes.DEFAULT_T
 
             await update.message.reply_text(f"⏳ جاري الإرسال لـ {len(targets_list)} جهة...")
 
-            for chat_id in targets_list:
-                try:
-                    # copy_message بيبعت الرسالة كما هي (نص/صورة/فيديو/إلخ) بدون "Forwarded from"
-                    await context.bot.copy_message(
-                        chat_id=int(chat_id),
-                        from_chat_id=msg.chat_id,
-                        message_id=msg.message_id
-                    )
-                    sent += 1
-                except Exception as e:
-                    logger.warning(f"Broadcast failed to {chat_id}: {e}")
-                    failed += 1
+            async def _send_one(chat_id):
+                # copy_message بيبعت الرسالة كما هي (نص/صورة/فيديو/إلخ) بدون "Forwarded from"
+                await context.bot.copy_message(
+                    chat_id=chat_id,
+                    from_chat_id=msg.chat_id,
+                    message_id=msg.message_id
+                )
+            sent, failed = await _parallel_send(targets_list, _send_one)
 
             data["stats"]["broadcasts"] = data["stats"].get("broadcasts", 0) + 1
             save(data)
@@ -1987,6 +1998,20 @@ def build_app():
 def reset_cache():
     global _CACHE
     _CACHE = None
+
+_LOADED_AT = 0.0
+
+def refresh_if_stale(max_age=5.0):
+    """يحدّث الداتا من قاعدة البيانات لو عدى عليها أكتر من max_age ثانية
+    (والطلبات اللي شغالة مع بعض بتشارك نفس النسخة)"""
+    import time
+    global _CACHE, _LOADED_AT
+    if _DIRTY:
+        return
+    if _CACHE is None or time.time() - _LOADED_AT > max_age:
+        _CACHE = None
+        load()
+        _LOADED_AT = time.time()
 
 def main():
     app = build_app()

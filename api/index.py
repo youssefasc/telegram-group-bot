@@ -1,5 +1,6 @@
 # Vercel serverless entry: Telegram webhook -> bot handlers
-import os, sys, json, asyncio, hashlib
+# كل تحديث من تيليجرام بيتعالج لوحده وبالتوازي مع الباقي
+import os, sys, json, asyncio, hashlib, threading
 from http.server import BaseHTTPRequestHandler
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -9,43 +10,69 @@ from telegram import Update  # noqa: E402
 bot.DEFER_SAVE = True
 HOOK_SECRET = hashlib.sha256((bot.STORE_SECRET or "x").encode()).hexdigest()[:48]
 
-# نفس الـ event loop والبوت بيفضلوا شغالين بين الطلبات (أسرع بكتير)
+# event loop واحد شغال في الخلفية، وكل طلب بيدخل عليه كمهمة منفصلة
 _LOOP = asyncio.new_event_loop()
+threading.Thread(target=_LOOP.run_forever, daemon=True).start()
 _APP = None
+_APP_LOCK = None
 
 
 async def _get_app():
-    global _APP
-    if _APP is None:
-        app = bot.build_app()
-        await app.initialize()
-        _APP = app
+    global _APP, _APP_LOCK
+    if _APP_LOCK is None:
+        _APP_LOCK = asyncio.Lock()
+    async with _APP_LOCK:
+        if _APP is None:
+            app = bot.build_app()
+            await app.initialize()
+            _APP = app
     return _APP
 
 
+def _uid_of(payload):
+    for key in ("message", "edited_message", "callback_query", "my_chat_member",
+                "chat_member", "channel_post", "inline_query"):
+        obj = payload.get(key)
+        if isinstance(obj, dict) and isinstance(obj.get("from"), dict):
+            return str(obj["from"].get("id"))
+    return None
+
+
 async def _process(payload):
-    bot.reset_cache()
+    bot.refresh_if_stale()
     data = bot.load()
     app = await _get_app()
-    app._user_data.clear()
-    for uid, st in data.get("_user_state", {}).items():
-        app._user_data[int(uid)].update(st)
+    uid = _uid_of(payload)
+    if uid:
+        st = data.get("_user_state", {}).get(uid, {})
+        ud = app._user_data[int(uid)]
+        ud.clear()
+        ud.update(st)
     await app.process_update(Update.de_json(payload, app.bot))
-    data = bot.load()
-    new_state = {str(k): dict(v) for k, v in app._user_data.items() if v}
-    if new_state != data.get("_user_state", {}):
-        data["_user_state"] = new_state
-        bot.save(data)
+    if uid:
+        data = bot.load()
+        states = data.setdefault("_user_state", {})
+        new = dict(app._user_data.get(int(uid), {}))
+        if states.get(uid, {}) != new:
+            if new:
+                states[uid] = new
+            else:
+                states.pop(uid, None)
+            bot.save(data)
     bot.flush()
 
 
 async def _setup(base_url):
     app = await _get_app()
     ok = await app.bot.set_webhook(
-        url=f"{base_url}/api", secret_token=HOOK_SECRET,
+        url=f"{base_url}/api", secret_token=HOOK_SECRET, max_connections=100,
         allowed_updates=Update.ALL_TYPES, drop_pending_updates=False)
     info = await app.bot.get_webhook_info()
     return ok, info.url
+
+
+def _run(coro, timeout):
+    return asyncio.run_coroutine_threadsafe(coro, _LOOP).result(timeout=timeout)
 
 
 class handler(BaseHTTPRequestHandler):
@@ -58,7 +85,7 @@ class handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if bot.STORE_SECRET and "setup=" + bot.STORE_SECRET in (self.path or ""):
             host = self.headers.get("x-forwarded-host") or self.headers.get("host")
-            ok, url = _LOOP.run_until_complete(_setup(f"https://{host}"))
+            ok, url = _run(_setup(f"https://{host}"), 60)
             return self._reply(200, f"webhook set: {ok} -> {url}")
         self._reply(200, "bot is running")
 
@@ -68,9 +95,7 @@ class handler(BaseHTTPRequestHandler):
         length = int(self.headers.get("content-length") or 0)
         payload = json.loads(self.rfile.read(length) or b"{}")
         try:
-            _LOOP.run_until_complete(_process(payload))
+            _run(_process(payload), 290)
         except Exception as e:
             bot.logger.exception(f"update failed: {e}")
-            global _APP
-            _APP = None
         self._reply(200, "ok")
