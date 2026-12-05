@@ -62,7 +62,7 @@ def _seed():
         [{"text": "جروب شات الفرقة الثالثة", "url": "https://t.me/FOLCU2"}], [{"text": "كلية الحقوق جامعة القاهرة", "url": "https://t.me/FOLawCU"}],
         [{"text": "🔙 رجوع", "page": "p_ch"}], [DEL]]}
     P["p_books"] = {"text": "📚 هل حقاً تريد الحصول علي الكتب بصيغة PDF ؟\nافتح البوت في الخاص واضغط على 📚 مكتبة الكتب",
-                    "buttons": [[{"text": "📚 مكتبة الكتب", "url": "https://t.me/FOLCU_BOT?start=books"}], [DEL]]}
+                    "buttons": [[{"text": "📚 مكتبة الكتب", "url": "{bot}?start=books"}], [DEL]]}
     P["p_words"] = {"text": "📝 الكلمات اللي أقدر أساعدك بيها:\n\n1️⃣ مواعيد الشئون ← اكتب ( شئون )\n2️⃣ كل ما يخص العسكرية ← اكتب ( عسكرية )\n3️⃣ المواقع والأكواد ← اكتب ( لينك )\n4️⃣ قنوات فرقتك ← اكتب ( قناة )\n5️⃣ المصروفات وطريقة الدفع ← اكتب ( مصروفات )\n6️⃣ الكتب PDF ← اكتب ( كتب )",
                     "buttons": [[DEL]]}
     T = [
@@ -88,6 +88,11 @@ def get(data):
             a["pages"][pid] = {"text": v, "buttons": []}
             a["triggers"].append({"id": tid, "keywords": [k], "page": pid, "where": "private", "on": True})
         data["answers"] = a
+    for p in data["answers"]["pages"].values():
+        for row in p.get("buttons", []):
+            for b in row:
+                if b.get("url", "").startswith("https://t.me/FOLCU_BOT"):
+                    b["url"] = "{bot}?start=books"
     return data["answers"]
 
 
@@ -98,13 +103,20 @@ def new_id(a, prefix):
 
 
 # ==================== RENDER ====================
+BOT_USER = ""
+
+
+def _url(u):
+    return u.replace("{bot}", f"https://t.me/{BOT_USER}") if "{bot}" in u else u
+
+
 def page_kb(page, pid):
     rows = []
     for r, row in enumerate(page.get("buttons", [])):
         line = []
         for c, b in enumerate(row):
             if b.get("url"):
-                line.append(B(b["text"], url=b["url"]))
+                line.append(B(b["text"], url=_url(b["url"])))
             elif b.get("page"):
                 line.append(B(b["text"], callback_data=f"ans:{b['page']}"))
             elif b.get("file"):
@@ -133,6 +145,8 @@ def match(a, text, chat_type):
 
 # ==================== MESSAGE HOOK ====================
 async def on_message(update, context):
+    global BOT_USER
+    BOT_USER = context.bot.username or BOT_USER
     msg = update.effective_message
     if not msg or not msg.text or msg.text.startswith("/"):
         return
@@ -162,6 +176,8 @@ async def on_message(update, context):
 
 # ==================== CALLBACKS ====================
 async def callback(update, context):
+    global BOT_USER
+    BOT_USER = context.bot.username or BOT_USER
     q = update.callback_query
     cb = q.data
     data = core.load()

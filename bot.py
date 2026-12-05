@@ -417,6 +417,7 @@ async def show_group_settings(update, context, gid, data):
         [InlineKeyboardButton("↩️ حظر الفورورد", callback_data=f"gs_forward_{gid}")],
         [InlineKeyboardButton("🤬 حظر الكلمات", callback_data=f"gs_words_{gid}")],
         [InlineKeyboardButton("👥 الاستثناءات", callback_data=f"gs_exceptions_{gid}")],
+        [InlineKeyboardButton("🔐 أقفال الوسائط (صور، فيديو، ملصقات...)", callback_data=f"gx_locks:{gid}")],
         [InlineKeyboardButton("📋 نسخ الإعدادات من مجموعة", callback_data=f"gcopy_settings_{gid}")],
         [InlineKeyboardButton("🚪 إخراج البوت من المجموعة", callback_data=f"gleave_group_{gid}")],
         [InlineKeyboardButton("🔙 رجوع للمجموعات", callback_data="admin_groups")],
@@ -438,7 +439,8 @@ async def show_welcome_settings(update, context, gid, data):
         [InlineKeyboardButton(f"الترحيب: {s(g['welcome_enabled'])}", callback_data=f"gtoggle_welcome_{gid}")],
         [InlineKeyboardButton(f"الإرسال: {once(g['welcome_once'])}", callback_data=f"gtoggle_welcome_once_{gid}")],
         [InlineKeyboardButton("✏️ تعديل النص", callback_data=f"gedit_welcome_text_{gid}")],
-        [InlineKeyboardButton("➕ إضافة زر", callback_data=f"gedit_welcome_btn_{gid}")],
+        [InlineKeyboardButton("➕ إضافة زر", callback_data=f"gedit_welcome_btn_{gid}"),
+         InlineKeyboardButton("🗑️ حذف زر", callback_data=f"gx_wbtns:{gid}")],
         [InlineKeyboardButton("👁️ معاينة", callback_data=f"gpreview_welcome_{gid}")],
         [InlineKeyboardButton("🔙 رجوع", callback_data=f"group_{gid}")],
     ])
@@ -878,7 +880,7 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "anti_username", "anti_username_action", "anti_username_threshold", "anti_username_mute_duration",
             "anti_forward", "anti_forward_action", "anti_forward_threshold", "anti_forward_mute_duration",
             "anti_words", "anti_words_list", "anti_words_action", "anti_words_threshold", "anti_words_mute_duration",
-            "exceptions_users", "exceptions_links",
+            "exceptions_users", "exceptions_links", "locks",
         ]
         for key in keys_to_copy:
             if key in src:
@@ -1558,15 +1560,10 @@ async def handle_group_message(update: Update, context: ContextTypes.DEFAULT_TYP
         g["title"] = chat.title or gid
         save(data)
 
-    # الأدمنز مستثنون
-    try:
-        member = await context.bot.get_chat_member(chat.id, user.id)
-        logger.info(f"Member status for {user.id}: {member.status}")
-        if member.status in ["administrator", "creator"]:
-            logger.info(f"Skipping admin {user.id}")
-            return
-    except Exception as e:
-        logger.error(f"getChatMember error: {e}")
+    # الأدمنز مستثنون (من كاش سريع بدل سؤال تيليجرام مع كل رسالة)
+    import groupx
+    if await groupx.is_group_admin(context.bot, chat.id, user.id, data):
+        return
 
     # المستخدمون المستثنون
     if str(user.id) in g.get("exceptions_users", []):
@@ -2027,8 +2024,12 @@ def build_app():
     app.add_handler(CommandHandler("admin", admin_command, filters=filters.ChatType.PRIVATE))
     app.add_handler(CommandHandler("books", lambda u, c: library_cmd(u, c), filters=filters.ChatType.PRIVATE))
     app.add_handler(CallbackQueryHandler(library.callback, pattern=r"^(lib:|alib)"))
-    import answers
+    import answers, groupx
     app.add_handler(CallbackQueryHandler(answers.callback, pattern=r"^(ans|aans)"))
+    app.add_handler(CallbackQueryHandler(groupx.callback, pattern=r"^gx_"))
+    app.add_handler(MessageHandler(filters.ChatType.GROUPS & filters.TEXT & ~filters.COMMAND, groupx.commands), group=2)
+    app.add_handler(MessageHandler(filters.ChatType.GROUPS, groupx.enforce), group=3)
+    app.add_handler(MessageHandler(filters.ChatType.GROUPS & filters.UpdateType.EDITED_MESSAGE, groupx.on_edit), group=4)
     # الردود الذكية: في الخاص قبل أي حاجة، وفي الجروبات بعد الحماية
     app.add_handler(MessageHandler(filters.ChatType.PRIVATE & filters.TEXT & ~filters.COMMAND, answers.on_message), group=-1)
     app.add_handler(MessageHandler(filters.ChatType.GROUPS & filters.TEXT & ~filters.COMMAND, answers.on_message), group=1)
