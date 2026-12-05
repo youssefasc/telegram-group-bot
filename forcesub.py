@@ -19,10 +19,45 @@ PASS_TTL = 20 * 60
 _bad = {}         # قنوات البوت مش قادر يتحقق منها: username -> سبب
 
 
+def bot_channels(data):
+    """كل القنوات اللي ظاهرة فعلاً للطالب في البوت (من صفحات القنوات وكل الصفحات اللي توصلها)."""
+    import answers
+    pages = answers.get(data)["pages"]
+    seen, out, stack = set(), [], ["p_words"]
+    while stack:
+        pid = stack.pop(0)
+        if pid in seen or pid not in pages:
+            continue
+        seen.add(pid)
+        for row in pages[pid].get("buttons", []):
+            for b in row:
+                if b.get("page"):
+                    stack.append(b["page"])
+                u = b.get("url") or ""
+                m = re.match(r"https?://t\.me/([A-Za-z][A-Za-z0-9_]{3,})/?$", u)
+                if m and m.group(1).lower() not in [x.lower() for x in out] and m.group(1).lower() not in ("addlist", "joinchat"):
+                    out.append(m.group(1))
+    return out
+
+
+def channels(data):
+    fs = get(data)
+    excl = {x.lower() for x in fs.get("excluded", [])}
+    lst = [u for u in bot_channels(data) if u.lower() not in excl]
+    for c in fs.get("extra", []):
+        if c.lower() not in [x.lower() for x in lst] and c.lower() not in excl:
+            lst.append(c)
+    return lst
+
+
 def get(data):
     fs = data.get("force_sub")
+    if fs and "channels" in fs:  # نسخة قديمة: القايمة بقت تتسحب من البوت تلقائي
+        fs.pop("channels")
+        fs.setdefault("extra", [])
+        fs.setdefault("excluded", [])
     if not fs:
-        fs = data["force_sub"] = {"enabled": False, "channels": [{"u": u} for u in SEED], "folder": "",
+        fs = data["force_sub"] = {"enabled": False, "extra": [], "excluded": [], "folder": "",
                                   "text": "🔒 عشان تستخدم البوت لازم تشترك في قنوات الكلية الأول.\n\n👇 اضغط على الزرار تحت واشترك فيهم كلهم بضغطة واحدة، وبعدين اضغط «✅ اشتركت»"}
     return fs
 
@@ -38,8 +73,7 @@ async def _status(bot, u, uid):
 
 
 async def missing(bot, data, uid):
-    fs = get(data)
-    chs = [c["u"] for c in fs["channels"]]
+    chs = channels(data)
     res = await asyncio.gather(*[_status(bot, u, uid) for u in chs])
     return [u for u, ok in zip(chs, res) if ok is False]
 
@@ -69,7 +103,7 @@ async def gate(update: Update, context):
         return
     data = core.load()
     fs = get(data)
-    if not fs.get("enabled") or not fs["channels"]:
+    if not fs.get("enabled") or not channels(data):
         return
     if core.is_admin(user.id, data):
         return
@@ -139,23 +173,25 @@ async def admin_cb(update, context):
         u = cb[7:]
         st = "⚠️ البوت مش قادر يتحقق منها: " + _bad[u] if u in _bad else ""
         await core.safe_edit(q, f"📢 @{u}\n{st}", reply_markup=KB([
-            [B("✏️ تعديل اليوزر", callback_data=f"afs_edit:{u}")],
             [B("🗑️ حذف من الاشتراك الإجباري", callback_data=f"afs_del:{u}")],
             [B("🔙 رجوع", callback_data="afs")]]), parse_mode=None)
         return
-    elif cb.startswith("afs_edit:"):
-        context.user_data["waiting"] = f"fs_edit:{cb[9:]}"
-        await core.safe_edit(q, f"✏️ ابعت اليوزر الجديد بدل @{cb[9:]}:",
-                             reply_markup=KB([[B("❌ إلغاء", callback_data="afs")]]), parse_mode=None)
-        return
     elif cb.startswith("afs_del:"):
         u = cb[8:]
-        fs["channels"] = [c for c in fs["channels"] if c["u"] != u]
+        fs["extra"] = [c for c in fs["extra"] if c.lower() != u.lower()]
+        if u.lower() in [x.lower() for x in bot_channels(data)]:
+            fs["excluded"].append(u)
         _bad.pop(u, None)
+        _passed.clear()
+        core.save(data)
+    elif cb.startswith("afs_back:"):
+        u = cb[9:]
+        fs["excluded"] = [c for c in fs["excluded"] if c.lower() != u.lower()]
+        _passed.clear()
         core.save(data)
     elif cb == "afs_scan":
         await core.safe_edit(q, "🔍 جاري الفحص...", parse_mode=None)
-        res = await asyncio.gather(*[_scan(context.bot, c["u"]) for c in fs["channels"]])
+        res = await asyncio.gather(*[_scan(context.bot, u) for u in channels(data)])
         lines = [f"{'✅' if ok else '❌'} @{u}" + ("" if ok else f" — {why}") for u, ok, why in res]
         bad = sum(1 for _, ok, _ in res if not ok)
         txt = ("🔍 نتيجة الفحص:\n\n" + "\n".join(lines) +
@@ -163,7 +199,7 @@ async def admin_cb(update, context):
                 "ضيف البوت أدمن فيها عشان تشتغل." if bad else "\n\n✅ كل القنوات تمام"))
         await core.safe_edit(q, txt[:4000], reply_markup=KB([[B("🔙 رجوع", callback_data="afs")]]), parse_mode=None)
         return
-    await show(q, fs)
+    await show(q, fs, data)
 
 
 async def _scan(bot, u):
@@ -179,21 +215,25 @@ async def _scan(bot, u):
         return u, False, "البوت مش موجود فيها"
 
 
-async def show(q, fs):
+async def show(q, fs, data):
     rows = [[B(f"الاشتراك الإجباري: {'✅ شغال' if fs.get('enabled') else '❌ متوقف'}", callback_data="afs_toggle")]]
     line = []
-    for c in fs["channels"]:
-        line.append(B(("⚠️ " if c["u"] in _bad else "") + "@" + c["u"], callback_data=f"afs_ch:{c['u']}"))
+    chs = channels(data)
+    for u in chs:
+        line.append(B(("⚠️ " if u in _bad else "") + "@" + u, callback_data=f"afs_ch:{u}"))
         if len(line) == 2:
             rows.append(line)
             line = []
     if line:
         rows.append(line)
+    for u in fs.get("excluded", []):
+        rows.append([B(f"↩️ رجّع @{u} (مستبعدة)", callback_data=f"afs_back:{u}")])
     rows += [[B("➕ إضافة قناة", callback_data="afs_add"), B("🔍 فحص القنوات", callback_data="afs_scan")],
              [B("📁 رابط الاشتراك بضغطة واحدة", callback_data="afs_folder")],
              [B("✏️ رسالة الاشتراك", callback_data="afs_text")],
              [B("🔙 لوحة التحكم", callback_data="admin_home")]]
-    await core.safe_edit(q, f"🔒 *الاشتراك الإجباري*\n\nعدد القنوات: {len(fs['channels'])}\n"
+    await core.safe_edit(q, f"🔒 *الاشتراك الإجباري*\n\nعدد القنوات: {len(chs)}\n"
+                            "📌 القايمة بتتسحب تلقائي من القنوات اللي في البوت (أي تعديل في صفحات القنوات بيتطبق هنا)\n"
                             f"📁 رابط الضغطة الواحدة: {'✅ موجود' if fs.get('folder') else '❌ مش موجود'}\n\n"
                             "اضغط على أي قناة لتعديلها أو حذفها.",
                          reply_markup=KB(rows), parse_mode="Markdown")
@@ -207,11 +247,12 @@ async def handle_input(update, context, data, waiting):
     context.user_data.pop("waiting", None)
     if waiting == "fs_add":
         added = []
-        have = {c["u"].lower() for c in fs["channels"]}
+        have = {c.lower() for c in channels(data)}
         for line in re.split(r"[\s,،]+", text):
             m = UNAME.search(line.strip())
             if m and m.group(1).lower() not in have and m.group(1).lower() not in ("joinchat", "addlist"):
-                fs["channels"].append({"u": m.group(1)})
+                fs["extra"].append(m.group(1))
+                fs["excluded"] = [x for x in fs["excluded"] if x.lower() != m.group(1).lower()]
                 have.add(m.group(1).lower())
                 added.append("@" + m.group(1))
         core.save(data)
@@ -231,16 +272,3 @@ async def handle_input(update, context, data, waiting):
         fs["text"] = msg.text
         core.save(data)
         await msg.reply_text("✅ اتحفظت الرسالة", reply_markup=back)
-    elif waiting.startswith("fs_edit:"):
-        old = waiting[8:]
-        m = UNAME.search(text)
-        if not m:
-            await msg.reply_text("⚠️ يوزر غلط", reply_markup=back)
-            return
-        for c in fs["channels"]:
-            if c["u"] == old:
-                c["u"] = m.group(1)
-        _bad.pop(old, None)
-        core.save(data)
-        _passed.clear()
-        await msg.reply_text("✅ اتعدلت", reply_markup=back)
