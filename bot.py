@@ -260,7 +260,7 @@ def admin_home_kb(data):
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("📊 الإحصائيات", callback_data="admin_stats")],
         [InlineKeyboardButton("💬 رسالة الترحيب في الخاص", callback_data="admin_welcome")],
-        [InlineKeyboardButton("🤖 الردود التلقائية", callback_data="admin_replies")],
+        [InlineKeyboardButton("💡 الردود الذكية (كلمات ← رد)", callback_data="aans")],
         [InlineKeyboardButton("📚 مكتبة الكتب", callback_data="alib:root")],
         [InlineKeyboardButton("👥 إدارة المجموعات", callback_data="admin_groups")],
         [InlineKeyboardButton("📢 إدارة القنوات", callback_data="admin_channels")],
@@ -307,6 +307,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if is_banned(user.id, data):
         await update.message.reply_text("⛔ أنت محظور من استخدام هذا البوت.")
         return
+    if context.args and context.args[0] == "books":
+        register_user(user, data)
+        save(data)
+        return await library_cmd(update, context)
     register_user(user, data)
     data["stats"]["messages"] = data["stats"].get("messages", 0) + 1
     save(data)
@@ -1237,6 +1241,12 @@ async def handle_private_message(update: Update, context: ContextTypes.DEFAULT_T
     data = load()
     waiting = context.user_data.get("waiting", "")
 
+    # ===== مدخلات الردود الذكية =====
+    if is_admin(user.id, data) and waiting.startswith("ans_"):
+        import answers
+        await answers.handle_input(update, context, data, waiting)
+        return
+
     # ===== مدخلات المكتبة =====
     if is_admin(user.id, data) and waiting.startswith("lib_"):
         import library
@@ -1517,12 +1527,6 @@ async def handle_private_message(update: Update, context: ContextTypes.DEFAULT_T
 
     register_user(user, data)
     data["stats"]["messages"] = data["stats"].get("messages", 0) + 1
-
-    for keyword, reply in data.get("auto_replies", {}).items():
-        if keyword.lower() in text.lower():
-            save(data)
-            await update.message.reply_text(reply)
-            return
 
     save(data)
     welcome = data["welcome"]
@@ -2023,6 +2027,11 @@ def build_app():
     app.add_handler(CommandHandler("admin", admin_command, filters=filters.ChatType.PRIVATE))
     app.add_handler(CommandHandler("books", lambda u, c: library_cmd(u, c), filters=filters.ChatType.PRIVATE))
     app.add_handler(CallbackQueryHandler(library.callback, pattern=r"^(lib:|alib)"))
+    import answers
+    app.add_handler(CallbackQueryHandler(answers.callback, pattern=r"^(ans|aans)"))
+    # الردود الذكية: في الخاص قبل أي حاجة، وفي الجروبات بعد الحماية
+    app.add_handler(MessageHandler(filters.ChatType.PRIVATE & filters.TEXT & ~filters.COMMAND, answers.on_message), group=-1)
+    app.add_handler(MessageHandler(filters.ChatType.GROUPS & filters.TEXT & ~filters.COMMAND, answers.on_message), group=1)
     app.add_handler(CallbackQueryHandler(handle_callback))
     app.add_handler(MessageHandler(filters.ChatType.PRIVATE & ~filters.COMMAND, handle_private_message))
     app.add_handler(MessageHandler(filters.ChatType.GROUPS & ~filters.StatusUpdate.ALL, handle_group_message))

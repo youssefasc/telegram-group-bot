@@ -1,0 +1,458 @@
+# -*- coding: utf-8 -*-
+"""💡 الردود الذكية: كلمات مفتاحية (في الجروبات أو الخاص) ← صفحة فيها نص وأزرار.
+الأزرار ممكن تكون: رابط، صفحة تانية، ملف من قناة، أو حذف الرسالة. كله بيتعدل من لوحة الأدمن."""
+import re
+
+from telegram import InlineKeyboardButton as B, InlineKeyboardMarkup as KB
+from telegram.ext import ApplicationHandlerStop
+
+import bot as core
+
+LINK_RE = re.compile(r"(?:https?://)?t\.me/([A-Za-z0-9_]+)/(\d+)")
+WHERE = {"all": "🌍 الكل", "groups": "👥 الجروبات بس", "private": "👤 الخاص بس"}
+DEL = {"text": "حذف هذه الرسالة ❌", "delete": True}
+MORE = {"text": "للمزيد من الأخبار أضغط هنا ⚠️ 💡", "url": "https://t.me/FOLawCU"}
+
+
+def _seed():
+    P = {}
+    P["p_sh2on"] = {"text": "🕑 مواعيد عمل الشئون :-\n\nمن الساعة 9 صباحا\nالي الساعة 2 ظهرا\n\n📌 الاحد والثلاثاء والخميس :- شباب\n📌 الأثنين والاربعاء :- بنات",
+                    "buttons": [[{"text": "للمزيد أضغط هنا ⚠️ 💡", "url": "https://t.me/FOLawCU"}], [DEL]]}
+    P["p_links_q"] = {"text": "هل حقاً تريد المواقع الخاصة بالجامعة والكلية ؟",
+                      "buttons": [[{"text": "لا أريد ❌", "delete": True}, {"text": "أريد ✅", "page": "p_links"}]]}
+    P["p_links"] = {"text": "الأن اختر الخدمة التى تريدها", "buttons": [
+        [{"text": "اللقاح", "url": "https://egcovac.mohp.gov.eg/"}, {"text": "موقع الكلية", "url": "http://www.law.cu.edu.eg/"}],
+        [{"text": "موقع النتيجة", "url": "https://law.cu.edu.eg/result"}, {"text": "موقع ارقام الجلوس", "url": "https://law.cu.edu.eg/seating"}],
+        [{"text": "شئون حقوق للدفع الالكترونى", "url": "http://www.ckes.cu.edu.eg/law.aspx"}, {"text": "شئون اداب للدفع الالكترونى", "url": "https://www.ckes.cu.edu.eg/arts.aspx"}],
+        [{"text": "كود الطالب للمصاريف", "url": "https://www.mycuid.cu.edu.eg"}, {"text": "كود الكتب", "url": "https://www.ckes.cu.edu.eg/payment.aspx"}],
+        [MORE], [DEL]]}
+    P["p_mil"] = {"text": "اضغط على الازرار فى الاسفل بالترتيب لمعرفة جميع التفاصيل", "buttons": [
+        [{"text": "قالب العسكرية", "file": {"chat": "@Youssefasc", "msg": 150}}, {"text": "روابط التسجيل والدخول", "page": "p_mil_links"}],
+        [{"text": "دليل الطالب للتقدم للعسكرية", "file": {"chat": "@fer2aadd", "msg": 601}}],
+        [{"text": "الطريقة التى يجب ان يكون عليها بحثك", "file": {"chat": "@fer2aadd", "msg": 602}}],
+        [MORE], [DEL]]}
+    P["p_mil_links"] = {"text": "🔸️ رابط تسجيل طالب جديد ( لاول مرة ) في الدورة العسكرية :-\nhttps://miltraining.cu.edu.eg/Account/Register\n\nرابط تسجيل الدخول\nhttps://miltraining.cu.edu.eg/Account/Login",
+                        "buttons": [[{"text": "🔙 رجوع", "page": "p_mil"}], [DEL]]}
+    fees = {"1": ("1717", "2009", "506"), "2": ("1712", "2020", "565"), "3": ("1185", "1467", "635"), "4": ("435", "738", "672")}
+    names = {"1": "الاولي", "2": "الثانية", "3": "الثالثة", "4": "الرابعة"}
+    P["p_fees_q"] = {"text": "هل حقاً تريد معرفة المصروفات وتفاصيلها الخاصة بك ؟",
+                     "buttons": [[{"text": "لا أريد ❌", "delete": True}, {"text": "أريد ✅", "page": "p_fees"}]]}
+    P["p_fees"] = {"text": "📌 اختر فرقتك من القائمة فى الأسفل",
+                   "buttons": [[{"text": f"الفرقة {names[k]}", "page": f"p_fees{k}"}] for k in "1234"] + [[{"text": "للمزيد أضغط هنا ⚠️ 💡", "url": "https://t.me/FOLawCU"}], [DEL]]}
+    for k, (a, b, c) in fees.items():
+        P[f"p_fees{k}"] = {"text": f"📌 الرسوم المقررة للفرقة {names[k]} :-\n\n• انتظام: {a} جنيه\n• انتساب: {b} جنيه\n• 💿 الكتب (CD): {c} جنيه",
+                           "buttons": [[{"text": "خطوات وتفاصيل الدفع", "url": "https://t.me/FOLawCU/37"}, {"text": "القائمة الرئيسية 🏠", "page": "p_fees"}], [DEL]]}
+    P["p_ch_q"] = {"text": "هل حقاً تريد رابط القناة الخاص بفرقتك ؟",
+                   "buttons": [[{"text": "لا أريد ❌", "delete": True}, {"text": "أريد ✅", "page": "p_ch"}]]}
+    P["p_ch"] = {"text": "اختر فرقتك من القائمة التالية", "buttons": [
+        [{"text": "الفرقة الاولي", "page": "p_ch1"}], [{"text": "الفرقة الثانية", "page": "p_ch2"}], [{"text": "الفرقة الثالثة", "page": "p_ch3"}], [DEL]]}
+    P["p_ch1"] = {"text": "اليك دليلك للقنوات والمجموعات الرسمية للفرقة الاولي\nاختر من القائمة التالية ⬇️", "buttons": [
+        [{"text": "مجموعة ج", "url": "https://t.me/fer2aC1"}, {"text": "مجموعة ب", "url": "https://t.me/fer2aB1"}, {"text": "مجموعة أ", "url": "https://t.me/fer2aA1"}],
+        [{"text": "كويز الفرقة الاولي", "url": "https://t.me/quizfer2aA1"}, {"text": "سكاشن الفرقة الاولي", "url": "https://t.me/FOLCU1A"}],
+        [{"text": "جروب شات الفرقة الاولي", "url": "https://t.me/fer2a1GA"}], [{"text": "كلية الحقوق جامعة القاهرة", "url": "https://t.me/FOLawCU"}],
+        [{"text": "🔙 رجوع", "page": "p_ch"}], [DEL]]}
+    P["p_ch2"] = {"text": "اليك دليلك للقنوات والمجموعات الرسمية للفرقة الثانية\nاختر من القائمة التالية ⬇️", "buttons": [
+        [{"text": "مجموعة ج", "url": "https://t.me/fer2a1g"}, {"text": "مجموعة ب", "url": "https://t.me/fer2a1b"}, {"text": "مجموعة أ", "url": "https://t.me/fer2a1a"}],
+        [{"text": "كويز الفرقة الثانية", "url": "https://t.me/quizfer2aa"}, {"text": "سكاشن الفرقة الثانية", "url": "https://t.me/FOLCUA1"}],
+        [{"text": "جروب شات الفرقة الثانية", "url": "https://t.me/F0LCU_1"}], [{"text": "كلية الحقوق جامعة القاهرة", "url": "https://t.me/FOLawCU"}],
+        [{"text": "🔙 رجوع", "page": "p_ch"}], [DEL]]}
+    P["p_ch3"] = {"text": "اليك دليلك للقنوات والمجموعات الرسمية للفرقة الثالثة\nاختر من القائمة التالية ⬇️", "buttons": [
+        [{"text": "حقوق القاهرة الفرقة الثالثة (أ-ب-ج)", "url": "https://t.me/FOLCU1"}],
+        [{"text": "كويز الفرقة الثالثة", "url": "https://t.me/quizfer2a1"}, {"text": "سكاشن الفرقة الثالثة", "url": "https://t.me/fer2a1s1"}],
+        [{"text": "جروب شات الفرقة الثالثة", "url": "https://t.me/FOLCU2"}], [{"text": "كلية الحقوق جامعة القاهرة", "url": "https://t.me/FOLawCU"}],
+        [{"text": "🔙 رجوع", "page": "p_ch"}], [DEL]]}
+    P["p_books"] = {"text": "📚 هل حقاً تريد الحصول علي الكتب بصيغة PDF ؟\nافتح البوت في الخاص واضغط على 📚 مكتبة الكتب",
+                    "buttons": [[{"text": "📚 مكتبة الكتب", "url": "https://t.me/FOLCU_BOT?start=books"}], [DEL]]}
+    P["p_words"] = {"text": "📝 الكلمات اللي أقدر أساعدك بيها:\n\n1️⃣ مواعيد الشئون ← اكتب ( شئون )\n2️⃣ كل ما يخص العسكرية ← اكتب ( عسكرية )\n3️⃣ المواقع والأكواد ← اكتب ( لينك )\n4️⃣ قنوات فرقتك ← اكتب ( قناة )\n5️⃣ المصروفات وطريقة الدفع ← اكتب ( مصروفات )\n6️⃣ الكتب PDF ← اكتب ( كتب )",
+                    "buttons": [[DEL]]}
+    T = [
+        {"id": "t1", "keywords": ["شئون", "الشئون"], "page": "p_sh2on", "where": "all", "on": True},
+        {"id": "t2", "keywords": ["لينك", "اكواد", "كود", "موقع"], "page": "p_links_q", "where": "all", "on": True},
+        {"id": "t3", "keywords": ["عسكريه", "عسكرية"], "page": "p_mil", "where": "all", "on": True},
+        {"id": "t4", "keywords": ["مصاريف", "مصروفات"], "page": "p_fees_q", "where": "all", "on": True},
+        {"id": "t5", "keywords": ["محاضرات", "محاضره", "محاضرة", "ملازم", "ملزمه", "ملزمة", "قنوات", "قناة", "قناه", "سكشن", "سكاشن"], "page": "p_ch_q", "where": "all", "on": True},
+        {"id": "t6", "keywords": ["كتب", "كتاب"], "page": "p_books", "where": "groups", "on": True},
+        {"id": "t7", "keywords": ["الكلمات", "كلمات"], "page": "p_words", "where": "all", "on": True},
+    ]
+    return {"enabled": True, "pages": P, "triggers": T, "next": 100}
+
+
+def get(data):
+    if "answers" not in data:
+        a = _seed()
+        # نقل الردود القديمة البسيطة
+        for k, v in (data.get("auto_replies") or {}).items():
+            pid = f"p{a['next']}"
+            tid = f"t{a['next']}"
+            a["next"] += 1
+            a["pages"][pid] = {"text": v, "buttons": []}
+            a["triggers"].append({"id": tid, "keywords": [k], "page": pid, "where": "private", "on": True})
+        data["answers"] = a
+    return data["answers"]
+
+
+def new_id(a, prefix):
+    i = f"{prefix}{a['next']}"
+    a["next"] += 1
+    return i
+
+
+# ==================== RENDER ====================
+def page_kb(page, pid):
+    rows = []
+    for r, row in enumerate(page.get("buttons", [])):
+        line = []
+        for c, b in enumerate(row):
+            if b.get("url"):
+                line.append(B(b["text"], url=b["url"]))
+            elif b.get("page"):
+                line.append(B(b["text"], callback_data=f"ans:{b['page']}"))
+            elif b.get("file"):
+                line.append(B(b["text"], callback_data=f"ansf:{pid}:{r}:{c}"))
+            elif b.get("delete"):
+                line.append(B(b["text"], callback_data="ansdel"))
+        if line:
+            rows.append(line)
+    return KB(rows) if rows else None
+
+
+def match(a, text, chat_type):
+    t = text.lower()
+    for tr in a["triggers"]:
+        if not tr.get("on", True):
+            continue
+        w = tr.get("where", "all")
+        if w == "groups" and chat_type == "private":
+            continue
+        if w == "private" and chat_type != "private":
+            continue
+        if any(k and k.lower() in t for k in tr["keywords"]):
+            return tr
+    return None
+
+
+# ==================== MESSAGE HOOK ====================
+async def on_message(update, context):
+    msg = update.effective_message
+    if not msg or not msg.text or msg.text.startswith("/"):
+        return
+    chat = update.effective_chat
+    private = chat.type == "private"
+    if private and context.user_data.get("waiting"):
+        return
+    data = core.load()
+    a = get(data)
+    if not a.get("enabled", True):
+        return
+    if private and core.is_banned(update.effective_user.id, data):
+        return
+    tr = match(a, msg.text, chat.type)
+    if not tr:
+        return
+    page = a["pages"].get(tr["page"])
+    if not page:
+        return
+    try:
+        await msg.reply_text(page["text"], reply_markup=page_kb(page, tr["page"]), disable_web_page_preview=True)
+    except Exception as e:
+        core.logger.warning(f"answer reply failed: {e}")
+    if private:
+        raise ApplicationHandlerStop
+
+
+# ==================== CALLBACKS ====================
+async def callback(update, context):
+    q = update.callback_query
+    cb = q.data
+    data = core.load()
+    a = get(data)
+
+    if cb == "ansdel":
+        await q.answer()
+        try:
+            await q.message.delete()
+        except Exception:
+            pass
+        return
+    if cb.startswith("ans:"):
+        pid = cb[4:]
+        page = a["pages"].get(pid)
+        await q.answer()
+        if page:
+            await core.safe_edit(q, page["text"], reply_markup=page_kb(page, pid), parse_mode=None)
+        return
+    if cb.startswith("ansf:"):
+        _, pid, r, c = cb.split(":")
+        try:
+            b = a["pages"][pid]["buttons"][int(r)][int(c)]
+            await q.answer("📤 جاري الإرسال...")
+            await context.bot.copy_message(q.message.chat_id, b["file"]["chat"], b["file"]["msg"])
+        except Exception as e:
+            core.logger.warning(f"answer file failed: {e}")
+            try:
+                f = b["file"]
+                await context.bot.send_message(q.message.chat_id, "📎 افتح الملف من هنا:", reply_markup=KB(
+                    [[B(b["text"], url=f"https://t.me/{f['chat'].lstrip('@')}/{f['msg']}")]]))
+            except Exception:
+                pass
+        return
+
+    # ===== الأدمن =====
+    if not core.is_admin(q.from_user.id, data):
+        await q.answer("❌ مش مسموح", show_alert=True)
+        return
+    await q.answer()
+    context.user_data.pop("waiting", None)
+
+    if cb == "aans":
+        await show_list(q, a)
+    elif cb == "aans_toggle":
+        a["enabled"] = not a.get("enabled", True)
+        core.save(data)
+        await show_list(q, a)
+    elif cb == "aans_new":
+        context.user_data["waiting"] = "ans_new"
+        await core.safe_edit(q, "➕ *رد جديد*\n\nابعت الكلمات اللي البوت يرد عليها، مفصولة بفاصلة.\nمثال: `نتيجة, النتيجه, نتايج`",
+                             reply_markup=KB([[B("❌ إلغاء", callback_data="aans")]]), parse_mode="Markdown")
+    elif cb.startswith("aanst:"):
+        await show_trigger(q, a, cb[6:])
+    elif cb.startswith("aans_kw:"):
+        tid = cb[8:]
+        context.user_data["waiting"] = f"ans_kw:{tid}"
+        tr = _tr(a, tid)
+        await core.safe_edit(q, f"🔑 الكلمات الحالية:\n{', '.join(tr['keywords'])}\n\nابعت الكلمات الجديدة مفصولة بفاصلة:",
+                             reply_markup=KB([[B("❌ إلغاء", callback_data=f"aanst:{tid}")]]), parse_mode=None)
+    elif cb.startswith("aans_where:"):
+        tid = cb[11:]
+        tr = _tr(a, tid)
+        order = ["all", "groups", "private"]
+        tr["where"] = order[(order.index(tr.get("where", "all")) + 1) % 3]
+        core.save(data)
+        await show_trigger(q, a, tid)
+    elif cb.startswith("aans_on:"):
+        tid = cb[8:]
+        tr = _tr(a, tid)
+        tr["on"] = not tr.get("on", True)
+        core.save(data)
+        await show_trigger(q, a, tid)
+    elif cb.startswith("aans_del:"):
+        tid = cb[9:]
+        await core.safe_edit(q, "⚠️ متأكد إنك عايز تحذف الرد ده؟",
+                             reply_markup=KB([[B("🗑️ أيوه", callback_data=f"aans_delok:{tid}"), B("❌ لأ", callback_data=f"aanst:{tid}")]]))
+    elif cb.startswith("aans_delok:"):
+        tid = cb[11:]
+        a["triggers"] = [t for t in a["triggers"] if t["id"] != tid]
+        core.save(data)
+        await show_list(q, a)
+    elif cb.startswith("aansp:"):
+        await show_page(q, a, cb[6:])
+    elif cb.startswith("aansp_text:"):
+        pid = cb[11:]
+        context.user_data["waiting"] = f"ans_text:{pid}"
+        await core.safe_edit(q, f"✏️ النص الحالي:\n\n{a['pages'][pid]['text']}\n\nابعت النص الجديد:",
+                             reply_markup=KB([[B("❌ إلغاء", callback_data=f"aansp:{pid}")]]), parse_mode=None)
+    elif cb.startswith("aansp_addurl:"):
+        pid = cb[13:]
+        context.user_data["waiting"] = f"ans_addurl:{pid}"
+        await core.safe_edit(q, "🔗 ابعت الأزرار بالشكل ده (كل سطر = صف أزرار):\n\nالنص = الرابط\nالنص = الرابط , النص = الرابط",
+                             reply_markup=KB([[B("❌ إلغاء", callback_data=f"aansp:{pid}")]]), parse_mode=None)
+    elif cb.startswith("aansp_addpage:"):
+        pid = cb[14:]
+        context.user_data["waiting"] = f"ans_addpage:{pid}"
+        await core.safe_edit(q, "📄 ابعت اسم الزر اللي هيفتح صفحة جديدة جوه الرد ده:",
+                             reply_markup=KB([[B("❌ إلغاء", callback_data=f"aansp:{pid}")]]), parse_mode=None)
+    elif cb.startswith("aansp_addfile:"):
+        pid = cb[14:]
+        context.user_data["waiting"] = f"ans_addfile:{pid}"
+        await core.safe_edit(q, "📎 ابعت اسم الزر ورابط الملف من قناة عامة بالشكل ده:\n\nقالب البحث = https://t.me/Youssefasc/150",
+                             reply_markup=KB([[B("❌ إلغاء", callback_data=f"aansp:{pid}")]]), parse_mode=None)
+    elif cb.startswith("aansp_adddel:"):
+        pid = cb[13:]
+        a["pages"][pid].setdefault("buttons", []).append([dict(DEL)])
+        core.save(data)
+        await show_page(q, a, pid)
+    elif cb.startswith("aansp_btns:"):
+        await show_buttons(q, a, cb[11:])
+    elif cb.startswith("aansp_bdel:"):
+        _, pid, r, c = cb.split(":")
+        rows = a["pages"][pid]["buttons"]
+        rows[int(r)].pop(int(c))
+        a["pages"][pid]["buttons"] = [row for row in rows if row]
+        core.save(data)
+        await show_buttons(q, a, pid)
+    elif cb.startswith("aansp_prev:"):
+        pid = cb[11:]
+        p = a["pages"][pid]
+        await context.bot.send_message(q.message.chat_id, p["text"], reply_markup=page_kb(p, pid), disable_web_page_preview=True)
+
+
+def _tr(a, tid):
+    return next(t for t in a["triggers"] if t["id"] == tid)
+
+
+async def show_list(q, a):
+    rows = [[B(("✅ " if t.get("on", True) else "⏸️ ") + "، ".join(t["keywords"][:3])[:40], callback_data=f"aanst:{t['id']}")]
+            for t in a["triggers"]]
+    rows.append([B("➕ رد جديد", callback_data="aans_new")])
+    rows.append([B(f"الردود الذكية: {'✅ شغالة' if a.get('enabled', True) else '❌ متوقفة'}", callback_data="aans_toggle")])
+    rows.append([B("🔙 لوحة التحكم", callback_data="admin_home")])
+    await core.safe_edit(q, "💡 *الردود الذكية*\n\nلما حد يكتب كلمة من الكلمات دي في الجروب أو الخاص، البوت يرد بالصفحة بتاعتها.\nاضغط على أي رد عشان تعدله:",
+                         reply_markup=KB(rows), parse_mode="Markdown")
+
+
+async def show_trigger(q, a, tid):
+    t = _tr(a, tid)
+    rows = [
+        [B("🔑 تعديل الكلمات", callback_data=f"aans_kw:{tid}")],
+        [B(f"📍 يشتغل في: {WHERE[t.get('where', 'all')]}", callback_data=f"aans_where:{tid}")],
+        [B("📝 تعديل الرد (النص والأزرار)", callback_data=f"aansp:{t['page']}")],
+        [B("⏸️ إيقاف" if t.get("on", True) else "▶️ تشغيل", callback_data=f"aans_on:{tid}"),
+         B("🗑️ حذف", callback_data=f"aans_del:{tid}")],
+        [B("🔙 رجوع", callback_data="aans")],
+    ]
+    await core.safe_edit(q, f"🔑 الكلمات: {', '.join(t['keywords'])}\n📍 {WHERE[t.get('where', 'all')]}\n{'✅ شغال' if t.get('on', True) else '⏸️ متوقف'}",
+                         reply_markup=KB(rows), parse_mode=None)
+
+
+def _page_parents(a, pid):
+    for k, p in a["pages"].items():
+        for row in p.get("buttons", []):
+            for b in row:
+                if b.get("page") == pid and k != pid:
+                    return k
+    return None
+
+
+async def show_page(q, a, pid):
+    p = a["pages"][pid]
+    subs = []
+    for row in p.get("buttons", []):
+        for b in row:
+            if b.get("page") and b["page"] in a["pages"] and b["page"] != pid:
+                subs.append(b)
+    rows = [
+        [B("✏️ تعديل النص", callback_data=f"aansp_text:{pid}")],
+        [B("🔗 إضافة أزرار روابط", callback_data=f"aansp_addurl:{pid}")],
+        [B("📄 إضافة زر لصفحة جديدة", callback_data=f"aansp_addpage:{pid}"),
+         B("📎 إضافة زر ملف", callback_data=f"aansp_addfile:{pid}")],
+        [B("❌ إضافة زر حذف الرسالة", callback_data=f"aansp_adddel:{pid}")],
+        [B("🗑️ حذف زر", callback_data=f"aansp_btns:{pid}"), B("👁️ معاينة", callback_data=f"aansp_prev:{pid}")],
+    ]
+    for b in subs[:12]:
+        rows.append([B(f"📄 تعديل صفحة: {b['text']}"[:60], callback_data=f"aansp:{b['page']}")])
+    par = _page_parents(a, pid)
+    owner = next((t["id"] for t in a["triggers"] if t["page"] == pid), None)
+    if par:
+        rows.append([B("🔙 الصفحة اللي قبلها", callback_data=f"aansp:{par}")])
+    elif owner:
+        rows.append([B("🔙 رجوع", callback_data=f"aanst:{owner}")])
+    rows.append([B("🏠 كل الردود", callback_data="aans")])
+    n = sum(len(r) for r in p.get("buttons", []))
+    await core.safe_edit(q, f"📝 *الصفحة:*\n\n{p['text'][:700]}\n\n🔘 عدد الأزرار: {n}",
+                         reply_markup=KB(rows), parse_mode=None)
+
+
+async def show_buttons(q, a, pid):
+    p = a["pages"][pid]
+    rows = []
+    for r, row in enumerate(p.get("buttons", [])):
+        for c, b in enumerate(row):
+            kind = "🔗" if b.get("url") else "📄" if b.get("page") else "📎" if b.get("file") else "❌"
+            rows.append([B(f"🗑️ {kind} {b['text']}"[:60], callback_data=f"aansp_bdel:{pid}:{r}:{c}")])
+    rows.append([B("🔙 رجوع", callback_data=f"aansp:{pid}")])
+    await core.safe_edit(q, "🗑️ اضغط على الزر اللي عايز تحذفه:", reply_markup=KB(rows), parse_mode=None)
+
+
+# ==================== ADMIN INPUT ====================
+def parse_url_rows(text):
+    rows = []
+    for line in text.split("\n"):
+        row = []
+        for part in line.split(","):
+            if "=" in part:
+                t, u = part.split("=", 1)
+            elif "|" in part:
+                t, u = part.split("|", 1)
+            else:
+                continue
+            t, u = t.strip(), u.strip()
+            if t and u:
+                if not u.startswith("http") and not u.startswith("tg://"):
+                    u = "https://" + u
+                row.append({"text": t, "url": u})
+        if row:
+            rows.append(row)
+    return rows
+
+
+async def handle_input(update, context, data, waiting):
+    msg = update.message
+    a = get(data)
+    text = (msg.text or "").strip()
+
+    def to(cbd, label="🔙 رجوع"):
+        return KB([[B(label, callback_data=cbd)]])
+
+    if not text:
+        await msg.reply_text("⚠️ ابعت نص")
+        return
+
+    if waiting == "ans_new":
+        kws = [k.strip() for k in re.split(r"[,،\n]", text) if k.strip()]
+        pid = new_id(a, "p")
+        tid = new_id(a, "t")
+        a["pages"][pid] = {"text": "✏️ اكتب الرد هنا", "buttons": [[dict(DEL)]]}
+        a["triggers"].append({"id": tid, "keywords": kws, "page": pid, "where": "all", "on": True})
+        context.user_data["waiting"] = f"ans_text:{pid}"
+        core.save(data)
+        await msg.reply_text("✅ اتحفظت الكلمات.\n\nدلوقتي ابعت نص الرد:")
+    elif waiting.startswith("ans_kw:"):
+        tid = waiting[7:]
+        _tr(a, tid)["keywords"] = [k.strip() for k in re.split(r"[,،\n]", text) if k.strip()]
+        context.user_data.pop("waiting", None)
+        core.save(data)
+        await msg.reply_text("✅ اتحفظت الكلمات", reply_markup=to(f"aanst:{tid}"))
+    elif waiting.startswith("ans_text:"):
+        pid = waiting[9:]
+        a["pages"][pid]["text"] = msg.text
+        context.user_data.pop("waiting", None)
+        core.save(data)
+        await msg.reply_text("✅ اتحفظ النص", reply_markup=to(f"aansp:{pid}", "📝 كمل تعديل الرد"))
+    elif waiting.startswith("ans_addurl:"):
+        pid = waiting[11:]
+        rows = parse_url_rows(text)
+        if not rows:
+            await msg.reply_text("⚠️ الشكل غلط. مثال:\nموقع الكلية = law.cu.edu.eg")
+            return
+        btns = a["pages"][pid].setdefault("buttons", [])
+        # الأزرار الجديدة تتحط قبل زر الحذف لو موجود
+        pos = len(btns)
+        if btns and any(b.get("delete") for b in btns[-1]):
+            pos -= 1
+        btns[pos:pos] = rows
+        context.user_data.pop("waiting", None)
+        core.save(data)
+        await msg.reply_text(f"✅ اتضاف {sum(len(r) for r in rows)} زر", reply_markup=to(f"aansp:{pid}"))
+    elif waiting.startswith("ans_addpage:"):
+        pid = waiting[12:]
+        npid = new_id(a, "p")
+        a["pages"][npid] = {"text": "✏️ اكتب محتوى الصفحة", "buttons": [[{"text": "🔙 رجوع", "page": pid}], [dict(DEL)]]}
+        btns = a["pages"][pid].setdefault("buttons", [])
+        pos = len(btns) - (1 if btns and any(b.get("delete") for b in btns[-1]) else 0)
+        btns.insert(pos, [{"text": text, "page": npid}])
+        context.user_data["waiting"] = f"ans_text:{npid}"
+        core.save(data)
+        await msg.reply_text("✅ اتعمل الزر.\n\nدلوقتي ابعت محتوى الصفحة الجديدة:")
+    elif waiting.startswith("ans_addfile:"):
+        pid = waiting[12:]
+        m = LINK_RE.search(text)
+        name = text.split("=")[0].strip() if "=" in text else "📎 الملف"
+        if not m:
+            await msg.reply_text("⚠️ ابعت رابط رسالة من قناة عامة زي https://t.me/FOLawCU/123")
+            return
+        btns = a["pages"][pid].setdefault("buttons", [])
+        pos = len(btns) - (1 if btns and any(b.get("delete") for b in btns[-1]) else 0)
+        btns.insert(pos, [{"text": name, "file": {"chat": "@" + m.group(1), "msg": int(m.group(2))}}])
+        context.user_data.pop("waiting", None)
+        core.save(data)
+        await msg.reply_text("✅ اتضاف زر الملف", reply_markup=to(f"aansp:{pid}"))
