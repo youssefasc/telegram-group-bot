@@ -1353,6 +1353,24 @@ async def handle_private_message(update: Update, context: ContextTypes.DEFAULT_T
         )
         return
 
+    # اقتراح/شكوى
+    if waiting == "user_suggestion":
+        context.user_data.pop("waiting", None)
+        name = user.full_name
+        username = f"@{user.username}" if user.username else "بدون يوزر"
+        import html as _h
+        admin_msg = (f"📩 <b>اقتراح/شكوى جديدة</b>\n\n👤 <a href=\"tg://user?id={user.id}\">{_h.escape(name)}</a>\n"
+                     f"🆔 <code>{user.id}</code>\n📛 {_h.escape(username)}\n\n💬 <b>الرسالة:</b>\n{_h.escape(text or '(وسائط)')}")
+        for rid in [ADMIN_ID] + [int(x) for x in data.get("sub_admins", [])]:
+            try:
+                await context.bot.send_message(rid, admin_msg, parse_mode="HTML")
+                if not text:
+                    await msg.copy(rid)
+            except Exception as e:
+                logger.warning(f"suggestion send failed to {rid}: {e}")
+        await update.message.reply_text("✅ تم إرسال رسالتك للإدارة، شكراً!")
+        return
+
     if is_admin(user.id, data) and waiting:
         context.user_data.pop("waiting")
 
@@ -1533,23 +1551,6 @@ async def handle_private_message(update: Update, context: ContextTypes.DEFAULT_T
                 await update.message.reply_text("⚠️ الشكل غلط! استخدم:\n`اسم الزر | الرابط`", parse_mode="Markdown")
         return
 
-    # اقتراح/شكوى
-    if waiting == "user_suggestion":
-        context.user_data.pop("waiting", None)
-        name = user.full_name
-        username = f"@{user.username}" if user.username else "بدون يوزر"
-        admin_msg = f"📩 *اقتراح/شكوى جديدة*\n\n👤 [{name}](tg://user?id={user.id})\n🆔 `{user.id}`\n📛 {username}\n\n💬 *الرسالة:*\n{text}"
-        try:
-            await context.bot.send_message(ADMIN_ID, admin_msg, parse_mode="Markdown")
-            for sub_id in data.get("sub_admins", []):
-                try:
-                    await context.bot.send_message(int(sub_id), admin_msg, parse_mode="Markdown")
-                except:
-                    pass
-        except:
-            pass
-        await update.message.reply_text("✅ تم إرسال رسالتك للإدارة، شكراً!")
-        return
 
     if is_banned(user.id, data):
         return

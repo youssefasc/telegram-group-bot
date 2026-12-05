@@ -113,22 +113,46 @@ def _url(u):
     return u.replace("{bot}", f"https://t.me/{BOT_USER}") if "{bot}" in u else u
 
 
-def page_kb(page, pid):
+def page_kb(page, pid, chain=None):
+    chain = [c for c in (chain or []) if c]
     rows = []
+    has_back = False
     for r, row in enumerate(page.get("buttons", [])):
         line = []
         for c, b in enumerate(row):
             if b.get("url"):
                 line.append(B(b["text"], url=_url(b["url"])))
             elif b.get("page"):
-                line.append(B(b["text"], callback_data=f"ans:{b['page']}"))
+                t = b["page"]
+                if t in chain:  # زرار بيرجع لصفحة سابقة
+                    i = chain.index(t)
+                    line.append(B(b["text"], callback_data=_cb(t, chain[:i])))
+                    if i == len(chain) - 1:
+                        has_back = True
+                else:
+                    line.append(B(b["text"], callback_data=_cb(t, chain + [pid])))
             elif b.get("file"):
                 line.append(B(b["text"], callback_data=f"ansf:{pid}:{r}:{c}"))
             elif b.get("delete"):
                 line.append(B(b["text"], callback_data="ansdel"))
         if line:
             rows.append(line)
+    if chain and not has_back:
+        back = [B("🔙 رجوع", callback_data=_cb(chain[-1], chain[:-1]))]
+        # الرجوع قبل زرار الحذف لو موجود في الآخر
+        if rows and len(rows[-1]) == 1 and rows[-1][0].callback_data == "ansdel":
+            rows.insert(len(rows) - 1, back)
+        else:
+            rows.append(back)
     return KB(rows) if rows else None
+
+
+def _cb(pid, chain):
+    s = f"ans:{pid}:" + ",".join(chain)
+    while len(s.encode()) > 64 and chain:
+        chain = chain[1:]
+        s = f"ans:{pid}:" + ",".join(chain)
+    return s
 
 
 def match(a, text, chat_type):
@@ -194,11 +218,13 @@ async def callback(update, context):
             pass
         return
     if cb.startswith("ans:"):
-        pid = cb[4:]
+        parts = cb[4:].split(":", 1)
+        pid = parts[0]
+        chain = parts[1].split(",") if len(parts) > 1 and parts[1] else []
         page = a["pages"].get(pid)
         await q.answer()
         if page:
-            await core.safe_edit(q, page["text"], reply_markup=page_kb(page, pid), parse_mode=None)
+            await core.safe_edit(q, page["text"], reply_markup=page_kb(page, pid, chain), parse_mode=None)
         return
     if cb.startswith("ansf:"):
         _, pid, r, c = cb.split(":")
