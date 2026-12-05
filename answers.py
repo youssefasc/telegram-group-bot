@@ -272,18 +272,19 @@ async def _send_photos(context, chat_id, b, caption, retry_cb=None):
             except Exception:
                 cache.pop(u, None)
         sent = None
-        for attempt in range(5):
+        alt = u.replace("://www.", "://")
+        for attempt, src in enumerate([alt, u, alt]):
             try:
-                sent = await context.bot.send_photo(chat_id, u, caption=cap)
+                sent = await context.bot.send_photo(chat_id, src, caption=cap)
                 break
             except Exception as e:
                 core.logger.warning(f"photo try {attempt + 1} failed: {e}")
-                await asyncio.sleep(1.2)
+                await asyncio.sleep(0.7)
         if sent:
             cache[u] = sent.photo[-1].file_id
             changed = True
         else:
-            await context.bot.send_message(chat_id, f"⏳ موقع الكلية مهنّج دلوقتي، افتح الجدول من هنا:\n{u}",
+            await context.bot.send_message(chat_id, f"⏳ موقع الكلية مهنّج دلوقتي، جرب تاني بعد شوية 🙏",
                                            reply_markup=KB([[B("🔄 جرب تاني", callback_data=retry_cb)]]) if retry_cb else None)
     if changed:
         fresh = core.load()
