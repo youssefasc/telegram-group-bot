@@ -43,7 +43,10 @@ def _seed():
          [{"text": "🇬🇧 قسم اللغة الإنجليزية", "page": "p_table_en"}], [DEL]]}
     grp = ["أ", "ب", "ج"]
     for i, (y, ns) in enumerate(yrs, 1):
-        if len(ns) == 3:
+        if i == 4:
+            btns = [[{"text": "مجموعة ب", "photo": [f"{IMG}{ns[1]}.jpg"]}, {"text": "مجموعة أ", "photo": [f"{IMG}{ns[0]}.jpg"]}]]
+            txt = f"🗓️ جدول الفرقة {y}\nاختار مجموعتك 👇"
+        elif len(ns) == 3:
             btns = [[{"text": f"مجموعة {grp[j]}", "photo": [f"{IMG}{ns[j]}.jpg"]} for j in (2, 1, 0)]]
             txt = f"🗓️ جدول الفرقة {y}\nاختار مجموعتك 👇"
         else:
@@ -134,13 +137,13 @@ def get(data):
             a["pages"][pid] = {"text": v, "buttons": []}
             a["triggers"].append({"id": tid, "keywords": [k], "page": pid, "where": "private", "on": True})
         data["answers"] = a
-    if data["answers"].get("v", 1) < 7:
+    if data["answers"].get("v", 1) < 8:
         seed = _seed()["pages"]
         for k in ("p_sh2on", "p_fees", "p_mil_links", "p_links", "p_table", "p_appeal", "p_contact", "p_words", "p_table1", "p_table2", "p_table3", "p_table4", "p_table_en"):
             data["answers"]["pages"][k] = seed[k]
         if not any(t["id"] == "t8" for t in data["answers"]["triggers"]):
             data["answers"]["triggers"].append({"id": "t8", "keywords": ["جدول", "جداول"], "page": "p_table", "where": "all", "on": True})
-        data["answers"]["v"] = 7
+        data["answers"]["v"] = 8
     for p in data["answers"]["pages"].values():
         for row in p.get("buttons", []):
             for b in row:
@@ -261,7 +264,7 @@ async def _send_photos(context, chat_id, b, caption, retry_cb=None):
     import asyncio
     data = core.load()
     cache = data.setdefault(PHOTO_CACHE_KEY, {})
-    urls = list(b["photo"])
+    urls = [x for x in b["photo"] if x]
     changed = False
     for i, u in enumerate(urls):
         cap = caption if len(urls) == 1 else f"{caption} ({i + 1}/{len(urls)})"
@@ -634,3 +637,39 @@ def import_table_photo(data, msg):
     old = [x for x in b.get("photo", []) if not x.startswith("http")]
     b["photo"] = ([] if "جديد" in cap else old) + [fid]
     return f"✅ اتحفظت صورة {len(b['photo'])} لجدول {label}"
+
+
+# مصدر الجداول المحدثة: قناة flawcuchannel (الأدمن يحوّل الصور للبوت)
+CHANNEL_TABLES = {
+    3232: ("p_table1", "أ"), 3233: ("p_table1", "ب"), 3234: ("p_table1", "ج"),
+    3235: ("p_table2", "أ"), 3236: ("p_table2", "ب"), 3237: ("p_table2", "ج"),
+    3238: ("p_table3", "أ"), 3239: ("p_table3", "ب"), 3240: ("p_table3", "ج"),
+    3241: ("p_table4", "أ"), 3242: ("p_table4", "ب"),
+    3228: ("p_table_en", 0), 3229: ("p_table_en", 1), 3230: ("p_table_en", 2), 3231: ("p_table_en", 3),
+}
+
+
+def import_channel_table(data, msg):
+    o = getattr(msg, "forward_origin", None)
+    if not msg.photo or not o or getattr(o, "type", "") != "channel":
+        return None
+    if (getattr(o.chat, "username", "") or "").lower() != "flawcuchannel":
+        return None
+    t = CHANNEL_TABLES.get(o.message_id)
+    if not t:
+        return None
+    fid = msg.photo[-1].file_id
+    pid, g = t
+    row = get(data)["pages"][pid]["buttons"][0]
+    if pid == "p_table_en":
+        b = row[0]
+        ph = [x for x in b.get("photo", []) if not x.startswith("http")]
+        ph = (ph + [None] * 4)[:4]
+        ph[g] = fid
+        b["photo"] = [x for x in ph if x] if all(ph) else ph
+        return f"✅ قسم الإنجليزي صورة {g + 1}"
+    for b in row:
+        if b["text"].endswith(g):
+            b["photo"] = [fid]
+            return f"✅ {pid[-1]} مجموعة {g}"
+    return None

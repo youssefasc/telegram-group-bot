@@ -1295,6 +1295,15 @@ async def handle_private_message(update: Update, context: ContextTypes.DEFAULT_T
                                  f"\n📌 فاضل {left} ملف لسه بروابط")
             return
 
+    # ===== جداول محوّلة من قناة flawcuchannel =====
+    if is_admin(user.id, data) and not waiting and msg.photo and getattr(msg, "forward_origin", None):
+        import answers
+        r = answers.import_channel_table(data, msg)
+        if r:
+            save(data)
+            await msg.reply_text(r)
+            return
+
     # ===== رفع صور الجداول (كابشن: جدول 2 ب) =====
     if is_admin(user.id, data) and not waiting and msg.photo and (msg.caption or "").startswith("جدول"):
         import answers
