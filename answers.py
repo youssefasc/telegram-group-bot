@@ -26,11 +26,15 @@ def _seed():
                                [[{"text": "للمزيد أضغط هنا ⚠️ 💡", "url": CH}], [DEL]]}
     P["p_links_q"] = {"text": "هل حقاً تريد المواقع الخاصة بالجامعة والكلية ؟",
                       "buttons": [[{"text": "لا أريد ❌", "delete": True}, {"text": "أريد ✅", "page": "p_links"}]]}
-    P["p_links"] = {"text": "الأن اختر الخدمة التى تريدها", "buttons": [
-        [{"text": "اللقاح", "url": "https://egcovac.mohp.gov.eg/"}, {"text": "موقع الكلية", "url": "http://www.law.cu.edu.eg/"}],
-        [{"text": "موقع النتيجة", "url": "https://law.cu.edu.eg/result"}, {"text": "موقع ارقام الجلوس", "url": "https://law.cu.edu.eg/seating"}],
-        [{"text": "شئون حقوق للدفع الالكترونى", "url": "http://www.ckes.cu.edu.eg/law.aspx"}, {"text": "شئون اداب للدفع الالكترونى", "url": "https://www.ckes.cu.edu.eg/arts.aspx"}],
-        [{"text": "كود الطالب للمصاريف", "url": "https://www.mycuid.cu.edu.eg"}, {"text": "كود الكتب", "url": "https://www.ckes.cu.edu.eg/payment.aspx"}],
+    L = "https://law.cu.edu.eg/"
+    P["p_links"] = {"text": "🔗 المواقع والخدمات الرسمية (من موقع الكلية)\nاختار الخدمة اللي محتاجها 👇", "buttons": [
+        [{"text": "🏛️ موقع الكلية", "url": L}, {"text": "🎓 بوابة الطالب", "url": L + "Platform-بوابة-الطالب"}],
+        [{"text": "📊 النتائج", "url": L + "Platform-النتائج"}, {"text": "🔢 أرقام الجلوس", "url": L + "Platform-ارقام-الجلوس"}],
+        [{"text": "🗓️ جدول المحاضرات", "url": L + "Table-جدول-محاضرات-الليسانس"}],
+        [{"text": "💳 الدفع الإلكتروني (مصروفات وخدمات)", "url": "https://www.ckes.cu.edu.eg/law.aspx"}],
+        [{"text": "📖 دفع الكتاب الإلكتروني", "url": "https://eservices.cu.edu.eg/Services/Ebook/10"}, {"text": "📚 تصفح الكتب", "url": L + "ebooks"}],
+        [{"text": "🆔 كود الطالب", "url": "https://www.mycuid.cu.edu.eg"}, {"text": "🧾 كود الكتب", "url": "https://www.ckes.cu.edu.eg/payment.aspx"}],
+        [{"text": "🛠️ الدعم الفني والتواصل", "url": L + "Platform-الدعم-الفني-والتواصل"}],
         [MORE], [DEL]]}
     P["p_mil"] = {"text": "اضغط على الازرار فى الاسفل بالترتيب لمعرفة جميع التفاصيل", "buttons": [
         [{"text": "قالب العسكرية", "file": {"chat": "@Youssefasc", "msg": 150}}, {"text": "روابط التسجيل والدخول", "page": "p_mil_links"}],
@@ -102,11 +106,11 @@ def get(data):
             a["pages"][pid] = {"text": v, "buttons": []}
             a["triggers"].append({"id": tid, "keywords": [k], "page": pid, "where": "private", "on": True})
         data["answers"] = a
-    if data["answers"].get("v", 1) < 3:
+    if data["answers"].get("v", 1) < 4:
         seed = _seed()["pages"]
-        for k in ("p_sh2on", "p_fees", "p_mil_links"):
+        for k in ("p_sh2on", "p_fees", "p_mil_links", "p_links"):
             data["answers"]["pages"][k] = seed[k]
-        data["answers"]["v"] = 3
+        data["answers"]["v"] = 4
     for p in data["answers"]["pages"].values():
         for row in p.get("buttons", []):
             for b in row:
