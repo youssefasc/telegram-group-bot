@@ -16,8 +16,14 @@ MORE = {"text": "للمزيد من الأخبار أضغط هنا ⚠️ 💡", 
 
 def _seed():
     P = {}
-    P["p_sh2on"] = {"text": "🕑 مواعيد عمل الشئون :-\n\nمن الساعة 9 صباحا\nالي الساعة 2 ظهرا\n\n📌 الاحد والثلاثاء والخميس :- شباب\n📌 الأثنين والاربعاء :- بنات",
-                    "buttons": [[{"text": "للمزيد أضغط هنا ⚠️ 💡", "url": "https://t.me/FOLawCU"}], [DEL]]}
+    CH = "https://t.me/FOLawCU"
+    def _c(t, h=False):
+        return {"text": t, "url": CH, **({"style": "primary"} if h else {})}
+    days = [("الأحد", "شباب"), ("الاثنين", "بنات"), ("الثلاثاء", "شباب"), ("الأربعاء", "بنات"), ("الخميس", "شباب")]
+    P["p_sh2on"] = {"text": "🕑 مواعيد عمل الشئون",
+                    "buttons": [[_c("⏳ إلى الساعة", 1), _c("⏰ من الساعة", 1), _c("📅 اليوم", 1)]] +
+                               [[_c("2 ظهراً"), _c("9 صباحاً"), _c(f"{d} ({g})")] for d, g in days] +
+                               [[{"text": "للمزيد أضغط هنا ⚠️ 💡", "url": CH}], [DEL]]}
     P["p_links_q"] = {"text": "هل حقاً تريد المواقع الخاصة بالجامعة والكلية ؟",
                       "buttons": [[{"text": "لا أريد ❌", "delete": True}, {"text": "أريد ✅", "page": "p_links"}]]}
     P["p_links"] = {"text": "الأن اختر الخدمة التى تريدها", "buttons": [
@@ -31,14 +37,19 @@ def _seed():
         [{"text": "دليل الطالب للتقدم للعسكرية", "file": {"chat": "@fer2aadd", "msg": 601}}],
         [{"text": "الطريقة التى يجب ان يكون عليها بحثك", "file": {"chat": "@fer2aadd", "msg": 602}}],
         [MORE], [DEL]]}
-    P["p_mil_links"] = {"text": "🔸️ رابط تسجيل طالب جديد ( لاول مرة ) في الدورة العسكرية :-\nhttps://miltraining.cu.edu.eg/Account/Register\n\nرابط تسجيل الدخول\nhttps://miltraining.cu.edu.eg/Account/Login",
-                        "buttons": [[{"text": "🔙 رجوع", "page": "p_mil"}], [DEL]]}
+    P["p_mil_links"] = {"text": "🎖️ روابط الدورة العسكرية\nاختار من الأزرار تحت 👇", "buttons": [
+        [{"text": "📝 تسجيل طالب جديد (لأول مرة)", "url": "https://miltraining.cu.edu.eg/Account/Register"}],
+        [{"text": "🔑 تسجيل الدخول", "url": "https://miltraining.cu.edu.eg/Account/Login"}],
+        [{"text": "🔙 رجوع", "page": "p_mil"}], [DEL]]}
     fees = {"1": ("1717", "2009", "506"), "2": ("1712", "2020", "565"), "3": ("1185", "1467", "635"), "4": ("435", "738", "672")}
     names = {"1": "الاولي", "2": "الثانية", "3": "الثالثة", "4": "الرابعة"}
     P["p_fees_q"] = {"text": "هل حقاً تريد معرفة المصروفات وتفاصيلها الخاصة بك ؟",
                      "buttons": [[{"text": "لا أريد ❌", "delete": True}, {"text": "أريد ✅", "page": "p_fees"}]]}
-    P["p_fees"] = {"text": "📌 اختر فرقتك من القائمة فى الأسفل",
-                   "buttons": [[{"text": f"الفرقة {names[k]}", "page": f"p_fees{k}"}] for k in "1234"] + [[{"text": "للمزيد أضغط هنا ⚠️ 💡", "url": "https://t.me/FOLawCU"}], [DEL]]}
+    P["p_fees"] = {"text": "💰 المصروفات المقررة (بالجنيه)",
+                   "buttons": [[_c("💿 الكتب", 1), _c("📘 انتساب", 1), _c("📗 انتظام", 1), _c("🎓 الفرقة", 1)]] +
+                              [[_c(fees[k][2]), _c(fees[k][1]), _c(fees[k][0]), _c(names[k])] for k in "1234"] +
+                              [[{"text": "💳 خطوات وتفاصيل الدفع", "url": "https://t.me/FOLawCU/37"}],
+                               [{"text": "للمزيد أضغط هنا ⚠️ 💡", "url": CH}], [DEL]]}
     for k, (a, b, c) in fees.items():
         P[f"p_fees{k}"] = {"text": f"📌 الرسوم المقررة للفرقة {names[k]} :-\n\n• انتظام: {a} جنيه\n• انتساب: {b} جنيه\n• 💿 الكتب (CD): {c} جنيه",
                            "buttons": [[{"text": "خطوات وتفاصيل الدفع", "url": "https://t.me/FOLawCU/37"}, {"text": "القائمة الرئيسية 🏠", "page": "p_fees"}], [DEL]]}
@@ -91,6 +102,11 @@ def get(data):
             a["pages"][pid] = {"text": v, "buttons": []}
             a["triggers"].append({"id": tid, "keywords": [k], "page": pid, "where": "private", "on": True})
         data["answers"] = a
+    if data["answers"].get("v", 1) < 2:
+        seed = _seed()["pages"]
+        for k in ("p_sh2on", "p_fees", "p_mil_links"):
+            data["answers"]["pages"][k] = seed[k]
+        data["answers"]["v"] = 2
     for p in data["answers"]["pages"].values():
         for row in p.get("buttons", []):
             for b in row:
@@ -121,7 +137,7 @@ def page_kb(page, pid, chain=None):
         line = []
         for c, b in enumerate(row):
             if b.get("url"):
-                line.append(B(b["text"], url=_url(b["url"])))
+                line.append(B(b["text"], url=_url(b["url"]), api_kwargs={"style": b["style"]} if b.get("style") else None))
             elif b.get("page"):
                 t = b["page"]
                 if t in chain:  # زرار بيرجع لصفحة سابقة

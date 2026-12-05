@@ -3,6 +3,31 @@ import json
 import os
 import re
 from datetime import datetime, timedelta
+
+
+# ===== ألوان الأزرار (Bot API 9.4 style) =====
+from telegram import InlineKeyboardButton as _IKB
+_orig_to_dict = _IKB.to_dict
+
+
+def _styled_to_dict(self, recursive=True):
+    d = _orig_to_dict(self, recursive=recursive)
+    if "style" in d:
+        return d
+    t = self.text or ""
+    cb = self.callback_data if isinstance(self.callback_data, str) else ""
+    if any(x in t for x in ("❌", "🗑", "حذف", "إلغاء", "الغاء", "لا أريد")) or cb in ("ansdel",) or "del" in cb.split(":")[0][-6:]:
+        d["style"] = "danger"
+    elif any(x in t for x in ("🔙", "رجوع", "🏠", "القائمة الرئيسية")):
+        d["style"] = "primary"
+    elif self.url or any(x in t for x in ("✅", "أريد", "أيوه")):
+        d["style"] = "success"
+    else:
+        d["style"] = "primary"
+    return d
+
+
+_IKB.to_dict = _styled_to_dict
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, ChatPermissions
 from telegram.ext import (
     Application, CommandHandler, MessageHandler,
