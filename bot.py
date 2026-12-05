@@ -289,6 +289,22 @@ async def admin_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data.pop("waiting", None)
     await show_admin_home(update, context, data)
 
+def fmt_url(u, context=None):
+    """{bot} = رابط البوت نفسه (مثلاً {bot}?startgroup=start لزرار إضافة البوت لمجموعة)"""
+    if "{bot}" in u:
+        try:
+            u = u.replace("{bot}", f"https://t.me/{context.bot.username}")
+        except Exception:
+            pass
+    return u
+
+def fmt_text(t, user=None):
+    """{name} = اسم الشخص"""
+    if user and "{name}" in t:
+        name = (user.first_name or "").replace("*", "").replace("_", "").replace("`", "").replace("[", "")
+        t = t.replace("{name}", name)
+    return t
+
 def extra_user_buttons(data):
     rows = []
     try:
@@ -318,11 +334,11 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     keyboard = []
     for btn in welcome["buttons"]:
         if btn.get("url"):
-            keyboard.append([InlineKeyboardButton(btn["text"], url=btn["url"])])
+            keyboard.append([InlineKeyboardButton(btn["text"], url=fmt_url(btn["url"], context))])
     keyboard.extend(extra_user_buttons(data))
     keyboard.append([InlineKeyboardButton("📝 إرسال اقتراح أو شكوى", callback_data="send_suggestion")])
     kb = InlineKeyboardMarkup(keyboard)
-    await update.message.reply_text(welcome["text"], reply_markup=kb, parse_mode="Markdown")
+    await update.message.reply_text(fmt_text(welcome["text"], update.effective_user), reply_markup=kb, parse_mode="Markdown", disable_web_page_preview=True)
 
 # ==================== GROUPS MANAGEMENT ====================
 async def show_channels_list(update, context, data):
@@ -544,10 +560,10 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         keyboard = []
         for btn in welcome["buttons"]:
             if btn.get("url"):
-                keyboard.append([InlineKeyboardButton(btn["text"], url=btn["url"])])
+                keyboard.append([InlineKeyboardButton(btn["text"], url=fmt_url(btn["url"], context))])
         keyboard.extend(extra_user_buttons(data))
         keyboard.append([InlineKeyboardButton("📝 إرسال اقتراح أو شكوى", callback_data="send_suggestion")])
-        await query.edit_message_text(welcome["text"], reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
+        await query.edit_message_text(fmt_text(welcome["text"], query.from_user), reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown", disable_web_page_preview=True)
         return
 
     # ===== تحقق من الأدمن =====
@@ -1535,10 +1551,10 @@ async def handle_private_message(update: Update, context: ContextTypes.DEFAULT_T
     keyboard = []
     for btn in welcome["buttons"]:
         if btn.get("url"):
-            keyboard.append([InlineKeyboardButton(btn["text"], url=btn["url"])])
+            keyboard.append([InlineKeyboardButton(btn["text"], url=fmt_url(btn["url"], context))])
     keyboard.extend(extra_user_buttons(data))
     keyboard.append([InlineKeyboardButton("📝 إرسال اقتراح أو شكوى", callback_data="send_suggestion")])
-    await update.message.reply_text(welcome["text"], reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown")
+    await update.message.reply_text(fmt_text(welcome["text"], update.effective_user), reply_markup=InlineKeyboardMarkup(keyboard), parse_mode="Markdown", disable_web_page_preview=True)
 
 # ==================== GROUP PROTECTION ====================
 async def handle_group_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
