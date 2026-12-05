@@ -31,18 +31,30 @@ def _seed():
     P["p_links"] = {"text": "🔗 المواقع والخدمات الرسمية\nكل زرار بيفتح الخدمة على طول 👇", "buttons": [
         [{"text": "📊 النتيجة", "url": L + "v1/result"}, {"text": "🔢 رقم الجلوس", "url": L + "v1/seating"}],
         [{"text": "🎓 بوابة الطالب (ابن الهيثم)", "url": "http://myu.cu.edu.eg/"}],
-        [{"text": "🗓️ جدول المحاضرات", "page": "p_table"}, {"text": "📝 التظلمات", "page": "p_appeal"}],
-        [{"text": "💳 دفع المصروفات والخدمات", "url": "http://www.ckes.cu.edu.eg/law.aspx"}],
+        [{"text": "📝 التظلمات", "page": "p_appeal"}],
+        [{"text": "💳 دفع المصروفات (كود الطالب)", "url": "https://www.mycuid.cu.edu.eg/default.aspx"}],
         [{"text": "📖 دفع الكتاب الإلكتروني", "url": "https://eservices.cu.edu.eg/Services/Ebook/10"}, {"text": "📚 تصفح الكتب", "url": L + "ebooks"}],
-        [{"text": "🆔 كود الطالب", "url": "https://www.mycuid.cu.edu.eg"}, {"text": "🧾 كود الكتب", "url": "https://www.ckes.cu.edu.eg/payment.aspx"}],
         [{"text": "📞 التواصل مع الكلية", "page": "p_contact"}, {"text": "🏛️ موقع الكلية", "url": L}],
         [MORE], [DEL]]}
-    yrs = [("الفرقة الأولى", [1, 2, 3]), ("الفرقة الثانية", [4, 5, 6]), ("الفرقة الثالثة", [7, 8, 9]), ("الفرقة الرابعة", [10, 11])]
-    P["p_table"] = {"text": "🗓️ جدول محاضرات الليسانس (قسم عربي)\nاختار فرقتك وافتح الصفحة 👇", "buttons":
-        [[{"text": f"صفحة {i + 1}", "url": f"{IMG}{n}.jpg"} for i, n in reversed(list(enumerate(ns)))] + [{"text": y, "url": f"{IMG}{ns[0]}.jpg", "style": "primary"}] for y, ns in yrs] +
-        [[{"text": "🇬🇧 قسم اللغة الإنجليزية", "url": L + "Table-جدول-محاضرات-الليسانس"}], [DEL]]}
+    yrs = [("الأولى", [1, 2, 3]), ("الثانية", [4, 5, 6]), ("الثالثة", [7, 8, 9]), ("الرابعة", [10, 11])]
+    P["p_table"] = {"text": "🗓️ جدول المحاضرات\nاختار فرقتك 👇", "buttons":
+        [[{"text": f"الفرقة {yrs[1][0]}", "page": "p_table2"}, {"text": f"الفرقة {yrs[0][0]}", "page": "p_table1"}],
+         [{"text": f"الفرقة {yrs[3][0]}", "page": "p_table4"}, {"text": f"الفرقة {yrs[2][0]}", "page": "p_table3"}],
+         [{"text": "🇬🇧 قسم اللغة الإنجليزية", "page": "p_table_en"}], [DEL]]}
+    grp = ["أ", "ب", "ج"]
+    for i, (y, ns) in enumerate(yrs, 1):
+        if len(ns) == 3:
+            btns = [[{"text": f"مجموعة {grp[j]}", "photo": [f"{IMG}{ns[j]}.jpg"]} for j in (2, 1, 0)]]
+            txt = f"🗓️ جدول الفرقة {y}\nاختار مجموعتك 👇"
+        else:
+            btns = [[{"text": "📥 ابعتلي الجدول", "photo": [f"{IMG}{n}.jpg" for n in ns]}]]
+            txt = f"🗓️ جدول الفرقة {y}"
+        P[f"p_table{i}"] = {"text": txt, "buttons": btns + [[DEL]]}
+    EN = "https://www.law.cu.edu.eg/storage/photos/Artical/2-2-2026/En/CamScanner-00"
+    P["p_table_en"] = {"text": "🇬🇧 جدول قسم اللغة الإنجليزية", "buttons": [
+        [{"text": "📥 ابعتلي الجدول", "photo": [f"{EN}{n}.jpg" for n in (1, 2, 3, 4)]}], [DEL]]}
     P["p_appeal"] = {"text": "📝 طلبات التظلم من النتيجة\n\n1️⃣ ادفع رسوم التظلم الأول\n2️⃣ بعدين املا استمارة فرقتك 👇", "buttons": [
-        [{"text": "💳 دفع رسوم التظلم", "url": "http://www.ckes.cu.edu.eg/law.aspx"}],
+        [{"text": "📄 تفاصيل التظلم على موقع الكلية", "url": L + "Platform-النتائج"}],
         [{"text": "الفرقة الثانية", "url": "https://forms.gle/wjWfPZmvjrJZDX2E9"}, {"text": "الفرقة الأولى", "url": "https://forms.gle/6zfxh9eftDRWSMn67"}],
         [{"text": "الفرقة الرابعة", "url": "https://forms.gle/EYR6V4hNYEMmCQiY8"}, {"text": "الفرقة الثالثة", "url": "https://forms.gle/GaNWBkg76zzRZ58n7"}],
         [{"text": "قسم اللغة الإنجليزية", "url": "https://forms.gle/FvEvCyzwUFDfHb4N8"}],
@@ -96,6 +108,7 @@ def _seed():
         [{"text": "🕑 مواعيد الشئون", "page": "p_sh2on"}, {"text": "🎖️ العسكرية", "page": "p_mil"}],
         [{"text": "🔗 المواقع والأكواد", "page": "p_links"}, {"text": "📢 قنوات فرقتك", "page": "p_ch"}],
         [{"text": "💰 المصروفات وطريقة الدفع", "page": "p_fees"}],
+        [{"text": "🗓️ جدول المحاضرات", "page": "p_table"}],
         [{"text": "📚 الكتب PDF", "url": "{bot}?start=books"}], [DEL]]}
     T = [
         {"id": "t1", "keywords": ["شئون", "الشئون"], "page": "p_sh2on", "where": "all", "on": True},
@@ -105,6 +118,7 @@ def _seed():
         {"id": "t5", "keywords": ["محاضرات", "محاضره", "محاضرة", "ملازم", "ملزمه", "ملزمة", "قنوات", "قناة", "قناه", "سكشن", "سكاشن"], "page": "p_ch_q", "where": "all", "on": True},
         {"id": "t6", "keywords": ["كتب", "كتاب"], "page": "p_books", "where": "groups", "on": True},
         {"id": "t7", "keywords": ["الكلمات", "كلمات"], "page": "p_words", "where": "all", "on": True},
+        {"id": "t8", "keywords": ["جدول", "جداول"], "page": "p_table", "where": "all", "on": True},
     ]
     return {"enabled": True, "pages": P, "triggers": T, "next": 100}
 
@@ -120,11 +134,13 @@ def get(data):
             a["pages"][pid] = {"text": v, "buttons": []}
             a["triggers"].append({"id": tid, "keywords": [k], "page": pid, "where": "private", "on": True})
         data["answers"] = a
-    if data["answers"].get("v", 1) < 6:
+    if data["answers"].get("v", 1) < 7:
         seed = _seed()["pages"]
-        for k in ("p_sh2on", "p_fees", "p_mil_links", "p_links", "p_table", "p_appeal", "p_contact"):
+        for k in ("p_sh2on", "p_fees", "p_mil_links", "p_links", "p_table", "p_appeal", "p_contact", "p_words", "p_table1", "p_table2", "p_table3", "p_table4", "p_table_en"):
             data["answers"]["pages"][k] = seed[k]
-        data["answers"]["v"] = 6
+        if not any(t["id"] == "t8" for t in data["answers"]["triggers"]):
+            data["answers"]["triggers"].append({"id": "t8", "keywords": ["جدول", "جداول"], "page": "p_table", "where": "all", "on": True})
+        data["answers"]["v"] = 7
     for p in data["answers"]["pages"].values():
         for row in p.get("buttons", []):
             for b in row:
@@ -165,7 +181,7 @@ def page_kb(page, pid, chain=None):
                         has_back = True
                 else:
                     line.append(B(b["text"], callback_data=_cb(t, chain + [pid])))
-            elif b.get("file"):
+            elif b.get("file") or b.get("photo"):
                 line.append(B(b["text"], callback_data=f"ansf:{pid}:{r}:{c}"))
             elif b.get("delete"):
                 line.append(B(b["text"], callback_data="ansdel"))
@@ -235,6 +251,41 @@ async def on_message(update, context):
         raise ApplicationHandlerStop
 
 
+# ==================== صور (جداول) ====================
+def _fetch(url):
+    import urllib.request
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=25) as r:
+        return r.read()
+
+
+async def _send_photos(context, chat_id, b, caption):
+    """أول مرة: البوت ينزّل الصورة ويرفعها ويحفظ file_id، بعد كده بتتبعت فورًا."""
+    import asyncio
+    from telegram import InputMediaPhoto
+    ids = b.get("photo_ids") or []
+    if len(ids) == len(b["photo"]):
+        if len(ids) == 1:
+            await context.bot.send_photo(chat_id, ids[0], caption=caption)
+        else:
+            await context.bot.send_media_group(chat_id, [InputMediaPhoto(x, caption=caption if i == 0 else None) for i, x in enumerate(ids)])
+        return
+    raws = await asyncio.gather(*[asyncio.to_thread(_fetch, u) for u in b["photo"]])
+    if len(raws) == 1:
+        m = await context.bot.send_photo(chat_id, raws[0], caption=caption)
+        new = [m.photo[-1].file_id]
+    else:
+        ms = await context.bot.send_media_group(chat_id, [InputMediaPhoto(x, caption=caption if i == 0 else None) for i, x in enumerate(raws)])
+        new = [m.photo[-1].file_id for m in ms]
+    data = core.load()
+    for p in get(data)["pages"].values():
+        for row in p.get("buttons", []):
+            for x in row:
+                if x.get("photo") == b["photo"]:
+                    x["photo_ids"] = new
+    core.save(data)
+
+
 # ==================== CALLBACKS ====================
 async def callback(update, context):
     global BOT_USER
@@ -265,6 +316,9 @@ async def callback(update, context):
         try:
             b = a["pages"][pid]["buttons"][int(r)][int(c)]
             await q.answer("📤 جاري الإرسال...")
+            if b.get("photo"):
+                await _send_photos(context, q.message.chat_id, b, b["text"])
+                return
             f = b["file"]
             if "file_id" in f:
                 import library
