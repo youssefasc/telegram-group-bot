@@ -1187,7 +1187,7 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         kb = InlineKeyboardMarkup([
             [InlineKeyboardButton("👤 للأشخاص بس", callback_data="bcast_users")],
             [InlineKeyboardButton("👥 للمجموعات بس", callback_data="bcast_groups")],
-            [InlineKeyboardButton("📢 للكل", callback_data="bcast_all")],
+            [InlineKeyboardButton("📢 للكل (أشخاص + مجموعات)", callback_data="bcast_all")],
             [InlineKeyboardButton("🔙 رجوع", callback_data="admin_home")],
         ])
         await query.edit_message_text("📢 *برودكاست*\n\nاختار:", reply_markup=kb, parse_mode="Markdown")
@@ -1353,9 +1353,11 @@ async def handle_private_message(update: Update, context: ContextTypes.DEFAULT_T
         if target in ["users", "all"]:
             targets_list += list(data.get("users", {}).keys())
         if target in ["groups", "all"]:
-            targets_list += list(data.get("groups", {}).keys())
-        if target in ["channels", "all"]:
+            _chs = data.get("channels", {})
+            targets_list += [g for g in data.get("groups", {}).keys() if g not in _chs]
+        if target == "channels":
             targets_list += list(data.get("channels", {}).keys())
+        targets_list = list(dict.fromkeys(targets_list))
         if not targets_list:
             await msg.reply_text("⚠️ مفيش جهات للإرسال!",
                 reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 رجوع", callback_data="admin_home")]]))
@@ -1470,9 +1472,11 @@ async def handle_private_message(update: Update, context: ContextTypes.DEFAULT_T
             if target in ["users", "all"]:
                 targets_list += list(data.get("users", {}).keys())
             if target in ["groups", "all"]:
-                targets_list += list(data.get("groups", {}).keys())
-            if target in ["channels", "all"]:
+                _chs = data.get("channels", {})
+                targets_list += [g for g in data.get("groups", {}).keys() if g not in _chs]
+            if target == "channels":
                 targets_list += list(data.get("channels", {}).keys())
+            targets_list = list(dict.fromkeys(targets_list))
 
             if not targets_list:
                 await update.message.reply_text("⚠️ مفيش جهات للإرسال!",
