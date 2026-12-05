@@ -1946,7 +1946,7 @@ async def handle_left_member_message(update: Update, context: ContextTypes.DEFAU
     save(data)
 
 # ==================== MAIN ====================
-def main():
+def build_app():
     app = Application.builder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start, filters=filters.ChatType.PRIVATE))
     app.add_handler(CallbackQueryHandler(handle_callback))
@@ -1957,6 +1957,14 @@ def main():
     app.add_handler(MessageHandler(filters.StatusUpdate.LEFT_CHAT_MEMBER, handle_left_member_message))
     app.add_handler(ChatMemberHandler(handle_member_update, ChatMemberHandler.CHAT_MEMBER))
     app.add_handler(ChatMemberHandler(my_chat_member, ChatMemberHandler.MY_CHAT_MEMBER))
+    return app
+
+def reset_cache():
+    global _CACHE
+    _CACHE = None
+
+def main():
+    app = build_app()
     print("🤖 البوت شغال...")
     load()
     if WEBHOOK_URL:
