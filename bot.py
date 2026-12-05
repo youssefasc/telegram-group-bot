@@ -23,17 +23,33 @@ PORT = int(os.environ.get("PORT", "10000"))
 USE_DB = bool(SUPABASE_URL and SUPABASE_KEY and STORE_SECRET)
 _CACHE = None
 
-def _rpc(fn, payload):
-    import urllib.request
-    req = urllib.request.Request(
-        f"{SUPABASE_URL}/rest/v1/rpc/{fn}",
-        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}",
-                 "Content-Type": "application/json"},
-        method="POST")
-    with urllib.request.urlopen(req, timeout=20) as r:
-        body = r.read().decode("utf-8")
-        return json.loads(body) if body else None
+_CONN = None
+DEFER_SAVE = False   # في وضع Vercel: الحفظ يتأجل لآخر الطلب
+_DIRTY = False
+
+def _rpc(fn, payload, _retry=True):
+    """اتصال دائم (keep-alive) بقاعدة البيانات عشان السرعة"""
+    import http.client
+    from urllib.parse import urlparse
+    global _CONN
+    host = urlparse(SUPABASE_URL).netloc
+    if _CONN is None:
+        _CONN = http.client.HTTPSConnection(host, timeout=20)
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    try:
+        _CONN.request("POST", f"/rest/v1/rpc/{fn}", body=body, headers={
+            "apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}",
+            "Content-Type": "application/json", "Connection": "keep-alive"})
+        r = _CONN.getresponse()
+        text = r.read().decode("utf-8")
+        if r.status >= 400:
+            raise RuntimeError(f"DB {r.status}: {text[:200]}")
+        return json.loads(text) if text else None
+    except (http.client.HTTPException, OSError):
+        _CONN = None
+        if _retry:
+            return _rpc(fn, payload, _retry=False)
+        raise
 
 # ==================== DATA ====================
 def _load_file():
@@ -132,9 +148,18 @@ def default_group_settings():
         "left_members": [],
     }
 
+def flush():
+    global _DIRTY
+    if _DIRTY and _CACHE is not None:
+        _DIRTY = False
+        _rpc("tgbot_set", {"p_secret": STORE_SECRET, "p_data": _CACHE})
+
 def save(data):
-    global _CACHE
+    global _CACHE, _DIRTY
     _CACHE = data
+    if USE_DB and DEFER_SAVE:
+        _DIRTY = True
+        return
     if USE_DB:
         try:
             _rpc("tgbot_set", {"p_secret": STORE_SECRET, "p_data": data})
