@@ -1295,6 +1295,15 @@ async def handle_private_message(update: Update, context: ContextTypes.DEFAULT_T
                                  f"\n📌 فاضل {left} ملف لسه بروابط")
             return
 
+    # ===== رفع صور الجداول (كابشن: جدول 2 ب) =====
+    if is_admin(user.id, data) and not waiting and msg.photo and (msg.caption or "").startswith("جدول"):
+        import answers
+        r = answers.import_table_photo(data, msg)
+        if r:
+            save(data)
+            await msg.reply_text(r)
+            return
+
     # ===== مدخلات الردود الذكية =====
     if is_admin(user.id, data) and waiting.startswith("ans_"):
         import answers

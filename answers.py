@@ -598,3 +598,39 @@ async def handle_input(update, context, data, waiting):
         context.user_data.pop("waiting", None)
         core.save(data)
         await msg.reply_text("✅ اتضاف زر الملف", reply_markup=to(f"aansp:{pid}"))
+
+
+# ==================== رفع الجداول من الأدمن ====================
+_YR = {"1": "1", "2": "2", "3": "3", "4": "4", "اولي": "1", "اولى": "1", "الاولي": "1", "الأولى": "1", "الاولى": "1",
+       "ثانيه": "2", "ثانية": "2", "الثانية": "2", "الثانيه": "2", "ثالثه": "3", "ثالثة": "3", "الثالثة": "3", "الثالثه": "3",
+       "رابعه": "4", "رابعة": "4", "الرابعة": "4", "الرابعه": "4"}
+_GR = {"أ": 2, "ا": 2, "ب": 1, "ج": 0}
+
+
+def import_table_photo(data, msg):
+    """الأدمن يبعت صورة جدول بكابشن: جدول 2 ب  /  جدول 4  /  جدول انجليزي
+    (للرابعة والإنجليزي: كل صورة بتتضاف، واكتب 'جديد' في أول صورة عشان يمسح القديم)"""
+    cap = (msg.caption or "").replace("الفرقة", "").replace("مجموعة", "").split()
+    if not msg.photo or not cap or cap[0] != "جدول" or len(cap) < 2:
+        return None
+    fid = msg.photo[-1].file_id
+    pages = get(data)["pages"]
+    if cap[1] in ("انجليزي", "إنجليزي", "انجلش", "en"):
+        b = pages["p_table_en"]["buttons"][0][0]
+        label = "قسم الإنجليزي"
+    else:
+        y = _YR.get(cap[1])
+        if not y:
+            return None
+        row = pages[f"p_table{y}"]["buttons"][0]
+        if len(row) == 3:
+            g = cap[2] if len(cap) > 2 else ""
+            if g not in _GR:
+                return "⚠️ اكتب المجموعة: مثال «جدول 2 ب»"
+            row[_GR[g]]["photo"] = [fid]
+            return f"✅ اتحفظ جدول الفرقة {y} مجموعة {g}"
+        b = row[0]
+        label = f"الفرقة {y}"
+    old = [x for x in b.get("photo", []) if not x.startswith("http")]
+    b["photo"] = ([] if "جديد" in cap else old) + [fid]
+    return f"✅ اتحفظت صورة {len(b['photo'])} لجدول {label}"
