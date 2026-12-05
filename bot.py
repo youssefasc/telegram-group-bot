@@ -582,7 +582,7 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text("📝 *إرسال اقتراح أو شكوى*\n\nاكتب رسالتك:", reply_markup=kb, parse_mode="Markdown")
         return
 
-    elif cb == "cancel_suggestion":
+    elif cb in ("cancel_suggestion", "home"):
         context.user_data.pop("waiting", None)
         welcome = data["welcome"]
         keyboard = []

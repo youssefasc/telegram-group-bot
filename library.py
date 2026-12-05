@@ -129,6 +129,8 @@ def user_view(lib, nid):
     par = parent_of(lib, nid)
     if par:
         rows.append([B("🔙 رجوع", callback_data=f"lib:{par}")])
+    else:
+        rows.append([B("🏠 الرئيسية", callback_data="home")])
     if nid == "root":
         text = lib.get("text") or "📚 مكتبة الكتب"
     else:

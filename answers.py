@@ -174,7 +174,9 @@ def page_kb(page, pid, chain=None):
     for r, row in enumerate(page.get("buttons", [])):
         line = []
         for c, b in enumerate(row):
-            if b.get("url"):
+            if b.get("url") == "{bot}?start=books" and chain and chain[0] == "__home":
+                line.append(B(b["text"], callback_data="lib:root"))
+            elif b.get("url"):
                 line.append(B(b["text"], url=_url(b["url"]), api_kwargs={"style": b["style"]} if b.get("style") else None))
             elif b.get("page"):
                 t = b["page"]
@@ -202,6 +204,8 @@ def page_kb(page, pid, chain=None):
 
 
 def _cb(pid, chain):
+    if pid == "__home":
+        return "home"
     s = f"ans:{pid}:" + ",".join(chain)
     while len(s.encode()) > 64 and chain:
         chain = chain[1:]
@@ -304,7 +308,7 @@ def guide_button(data):
     a = get(data)
     if not a.get("guide_on", True) or "p_words" not in a["pages"]:
         return None
-    return B(a.get("guide_text", "🎓 دليل الطالب"), callback_data="ansnew:p_words")
+    return B(a.get("guide_text", "🎓 دليل الطالب"), callback_data="ans:p_words:__home")
 
 
 # ==================== CALLBACKS ====================
