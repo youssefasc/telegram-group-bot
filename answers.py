@@ -46,7 +46,7 @@ def _seed():
     P["p_fees_q"] = {"text": "هل حقاً تريد معرفة المصروفات وتفاصيلها الخاصة بك ؟",
                      "buttons": [[{"text": "لا أريد ❌", "delete": True}, {"text": "أريد ✅", "page": "p_fees"}]]}
     P["p_fees"] = {"text": "💰 المصروفات المقررة (بالجنيه)",
-                   "buttons": [[_c("💿 الكتب", 1), _c("📘 انتساب", 1), _c("📗 انتظام", 1), _c("🎓 الفرقة", 1)]] +
+                   "buttons": [[_c("الكتب", 1), _c("انتساب", 1), _c("انتظام", 1), _c("الفرقة", 1)]] +
                               [[_c(fees[k][2]), _c(fees[k][1]), _c(fees[k][0]), _c(names[k])] for k in "1234"] +
                               [[{"text": "💳 خطوات وتفاصيل الدفع", "url": "https://t.me/FOLawCU/37"}],
                                [{"text": "للمزيد أضغط هنا ⚠️ 💡", "url": CH}], [DEL]]}
@@ -102,11 +102,11 @@ def get(data):
             a["pages"][pid] = {"text": v, "buttons": []}
             a["triggers"].append({"id": tid, "keywords": [k], "page": pid, "where": "private", "on": True})
         data["answers"] = a
-    if data["answers"].get("v", 1) < 2:
+    if data["answers"].get("v", 1) < 3:
         seed = _seed()["pages"]
         for k in ("p_sh2on", "p_fees", "p_mil_links"):
             data["answers"]["pages"][k] = seed[k]
-        data["answers"]["v"] = 2
+        data["answers"]["v"] = 3
     for p in data["answers"]["pages"].values():
         for row in p.get("buttons", []):
             for b in row:
