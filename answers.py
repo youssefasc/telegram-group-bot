@@ -255,7 +255,7 @@ async def on_message(update, context):
 PHOTO_CACHE_KEY = "photo_cache"
 
 
-async def _send_photos(context, chat_id, b, caption):
+async def _send_photos(context, chat_id, b, caption, retry_cb=None):
     """كل صورة بتتبعت لوحدها. لو اتبعتت قبل كده بتطلع فورًا من الكاش (file_id).
     لو لأ: تليجرام بيسحبها من موقع الكلية (بنعيد المحاولة لأن الموقع بيقع ويقوم)."""
     import asyncio
@@ -284,7 +284,7 @@ async def _send_photos(context, chat_id, b, caption):
             changed = True
         else:
             await context.bot.send_message(chat_id, f"⏳ موقع الكلية مهنّج دلوقتي، افتح الجدول من هنا:\n{u}",
-                                           reply_markup=KB([[B("🔄 جرب تاني", callback_data=context._ansf_cb)]]) if getattr(context, "_ansf_cb", None) else None)
+                                           reply_markup=KB([[B("🔄 جرب تاني", callback_data=retry_cb)]]) if retry_cb else None)
     if changed:
         fresh = core.load()
         fresh.setdefault(PHOTO_CACHE_KEY, {}).update(cache)
@@ -322,8 +322,7 @@ async def callback(update, context):
             b = a["pages"][pid]["buttons"][int(r)][int(c)]
             await q.answer("📤 جاري الإرسال...")
             if b.get("photo"):
-                context._ansf_cb = cb
-                await _send_photos(context, q.message.chat_id, b, b["text"])
+                await _send_photos(context, q.message.chat_id, b, b["text"], cb)
                 return
             f = b["file"]
             if "file_id" in f:
