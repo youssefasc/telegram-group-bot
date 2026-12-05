@@ -642,9 +642,9 @@ def import_table_photo(data, msg):
 # مصدر الجداول المحدثة: قناة flawcuchannel (الأدمن يحوّل الصور للبوت)
 CHANNEL_TABLES = {
     3232: ("p_table1", "أ"), 3233: ("p_table1", "ب"), 3234: ("p_table1", "ج"),
-    3235: ("p_table2", "أ"), 3236: ("p_table2", "ب"), 3237: ("p_table2", "ج"),
-    3238: ("p_table3", "أ"), 3239: ("p_table3", "ب"), 3240: ("p_table3", "ج"),
-    3241: ("p_table4", "أ"), 3242: ("p_table4", "ب"),
+    3235: ("p_table2", "ج"), 3236: ("p_table2", "ب"), 3237: ("p_table2", "أ"),
+    3238: ("p_table3", "ج"), 3239: ("p_table3", "ب"), 3240: ("p_table3", "أ"),
+    3241: ("p_table4", "ب"), 3242: ("p_table4", "أ"),
     3228: ("p_table_en", 0), 3229: ("p_table_en", 1), 3230: ("p_table_en", 2), 3231: ("p_table_en", 3),
 }
 
@@ -663,7 +663,7 @@ def import_channel_table(data, msg):
     row = get(data)["pages"][pid]["buttons"][0]
     if pid == "p_table_en":
         b = row[0]
-        ph = [x for x in b.get("photo", []) if not x.startswith("http")]
+        ph = [x if (x and not x.startswith("http")) else None for x in b.get("photo", [])]
         ph = (ph + [None] * 4)[:4]
         ph[g] = fid
         b["photo"] = [x for x in ph if x] if all(ph) else ph
