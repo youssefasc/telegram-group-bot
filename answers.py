@@ -193,7 +193,7 @@ def page_kb(page, pid, chain=None):
                 line.append(B(b["text"], callback_data="ansdel"))
         if line:
             rows.append(line)
-    if chain and not has_back:
+    if chain and not has_back and pid != "p_words":
         back = [B("🔙 رجوع", callback_data=_cb(chain[-1], chain[:-1]))]
         # الرجوع قبل زرار الحذف لو موجود في الآخر
         if rows and len(rows[-1]) == 1 and rows[-1][0].callback_data == "ansdel":
