@@ -332,11 +332,27 @@ def year_buttons(data, title):
             if pid and label and label in nt and pid in pages:
                 rows = []
                 for r in pages[pid].get("buttons", []):
-                    line = [InlineKeyboardButton(x["text"], url=x["url"]) for x in r if x.get("url")]
+                    line = [InlineKeyboardButton(x["text"], url=x["url"], api_kwargs={"style": "primary"}) for x in r if x.get("url")]
                     if line:
                         rows.append(line)
                 return rows
     return []
+
+
+async def send_welcome(context, chat, g, text, kb):
+    """يبعت الترحيب ويمسح رسالة الترحيب اللي قبلها عشان الجروب يفضل نضيف."""
+    try:
+        m = await context.bot.send_message(chat.id, text, reply_markup=kb, parse_mode="Markdown")
+    except Exception as e:
+        logger.error(f"Welcome msg failed: {e}")
+        return
+    old = g.get("last_welcome_id")
+    g["last_welcome_id"] = m.message_id
+    if old and g.get("welcome_delete_prev", True):
+        try:
+            await context.bot.delete_message(chat.id, old)
+        except Exception:
+            pass
 
 
 def welcome_kb(data, g, chat):
@@ -387,6 +403,7 @@ def admin_home_kb(data):
         [M("💬 رسالة الترحيب", "admin_welcome"), M("🎓 دليل الطالب والردود", "aans")],
         [M("🔒 الاشتراك الإجباري", "afs"), M("📚 مكتبة الكتب", "alib:root")],
         [M("📢 القنوات", "admin_channels"), M("👥 المجموعات", "admin_groups")],
+        [M("📝 صانع المنشورات", "pm:home")],
         [M("🚫 المحظورون", "admin_banned"), M("👮 الأدمنز", "admin_admins")],
         [T("🌐 الترجمة", data.get("translate_on", True), "admin_tg_tr"),
          T("🔔 إشعار عضو جديد", data.get("notify_new", True), "admin_tg_nn")],
@@ -2021,10 +2038,7 @@ async def handle_member_update(update: Update, context: ContextTypes.DEFAULT_TYP
                 g.setdefault("seen_members", []).append(uid)
             welcome_text = g["welcome_text"].replace("{name}", f"[{user.first_name}](tg://user?id={user.id})").replace("{group}", chat.title or "")
             kb = welcome_kb(data, g, chat)
-            try:
-                await context.bot.send_message(chat.id, welcome_text, reply_markup=kb, parse_mode="Markdown")
-            except:
-                pass
+            await send_welcome(context, chat, g, welcome_text, kb)
 
     # عضو غادر
     elif old_status == "member" and new_status in ["left", "kicked"]:
@@ -2292,10 +2306,7 @@ async def handle_new_member_message(update: Update, context: ContextTypes.DEFAUL
             "{name}", f"[{user.first_name}](tg://user?id={user.id})"
         ).replace("{group}", chat.title or "")
         kb = welcome_kb(data, g, chat)
-        try:
-            await context.bot.send_message(chat.id, welcome_text, reply_markup=kb, parse_mode="Markdown")
-        except Exception as e:
-            logger.error(f"Welcome msg failed: {e}")
+        await send_welcome(context, chat, g, welcome_text, kb)
 
     save(data)
 
@@ -2352,6 +2363,11 @@ def build_app():
     app.add_handler(CommandHandler(["setgemini", "setgemeni", "setgimini"], extras.set_gemini), group=-7)
     app.add_handler(CallbackQueryHandler(extras.callback, pattern=r"^tr:"))
     app.add_handler(CallbackQueryHandler(forcesub.admin_cb, pattern=r"^afs"))
+    import posts
+    from telegram.ext import InlineQueryHandler
+    app.add_handler(CallbackQueryHandler(posts.callback, pattern=r"^pm:"))
+    app.add_handler(MessageHandler(filters.ChatType.PRIVATE & ~filters.COMMAND, posts.on_message), group=-9)
+    app.add_handler(InlineQueryHandler(posts.inline_query))
     app.add_handler(CommandHandler("start", start, filters=filters.ChatType.PRIVATE))
     app.add_handler(CommandHandler("admin", admin_command, filters=filters.ChatType.PRIVATE))
     app.add_handler(CommandHandler("books", lambda u, c: library_cmd(u, c), filters=filters.ChatType.PRIVATE))
