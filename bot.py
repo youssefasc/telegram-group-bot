@@ -955,7 +955,7 @@ async def _handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         c = get_channel(data, cid)
         kb_btns = []
         if c.get("auto_button") and c.get("channel_link"):
-            kb_btns.append([InlineKeyboardButton(f"📢 {c.get('title', 'القناة')}", url=c["channel_link"])])
+            kb_btns.append([InlineKeyboardButton(f"📢 {c.get('title', 'القناة')}", url=c["channel_link"], api_kwargs={"style": "primary"})])
         for btn in c.get("extra_buttons", []):
             kb_btns.append([InlineKeyboardButton(btn["text"], url=btn["url"])])
         if kb_btns:
@@ -2099,7 +2099,7 @@ async def handle_channel_post(update: Update, context: ContextTypes.DEFAULT_TYPE
     # بناء الأزرار
     kb_btns = []
     if c.get("auto_button") and c.get("channel_link"):
-        kb_btns.append([InlineKeyboardButton(f"📢 {c.get('title', 'القناة')}", url=c["channel_link"])])
+        kb_btns.append([InlineKeyboardButton(f"📢 {c.get('title', 'القناة')}", url=c["channel_link"], api_kwargs={"style": "primary"})])
     for btn in c.get("extra_buttons", []):
         if btn.get("url"):
             kb_btns.append([InlineKeyboardButton(btn["text"], url=btn["url"])])
