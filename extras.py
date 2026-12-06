@@ -76,9 +76,7 @@ async def admin_reply(update, context):
 AR = re.compile(r"[؀-ۿ]")
 TRIG = re.compile(r"^\s*(ترجم|ترجمة|ترجمه|/tr|/translate)(@\w+)?(\s|$)", re.S)
 
-LANGS = [("ar", "🇪🇬 العربية"), ("en", "🇬🇧 الإنجليزية"), ("fr", "🇫🇷 الفرنسية"), ("de", "🇩🇪 الألمانية"),
-         ("es", "🇪🇸 الإسبانية"), ("it", "🇮🇹 الإيطالية"), ("tr", "🇹🇷 التركية"), ("ru", "🇷🇺 الروسية"),
-         ("zh-CN", "🇨🇳 الصينية"), ("ja", "🇯🇵 اليابانية"), ("ko", "🇰🇷 الكورية"), ("fa", "🇮🇷 الفارسية")]
+LANGS = [("ar", "🇪🇬 العربية"), ("en", "🇬🇧 الإنجليزية"), ("fr", "🇫🇷 الفرنسية")]
 LN = dict(LANGS)
 
 
@@ -169,6 +167,10 @@ async def on_text(update, context):
     private = msg.chat.type == "private"
     if m:
         rest = msg.text[m.end():].strip()
+        if not rest and msg.reply_to_message and await media_translate(msg, context, msg.reply_to_message, context.user_data.get("tr_mode") or "ar"):
+            if private:
+                raise ApplicationHandlerStop
+            return
         src = rest or (msg.reply_to_message and (msg.reply_to_message.text or msg.reply_to_message.caption)) or ""
         if not src:
             if private:
@@ -188,7 +190,7 @@ async def on_text(update, context):
 async def open_menu(msg_or_q, context, edit=False):
     cur = context.user_data.get("tr_mode")
     text = ("🌐 <b>المترجم</b>\n\n"
-            "اختار اللغة اللي عايز تترجم <b>ليها</b>، وبعدها ابعت أي نص وهيتترجم على طول.\n"
+            "اختار اللغة اللي عايز تترجم <b>ليها</b>، وبعدها ابعت نص أو 🖼️ صورة أو 🎙️ فويس وهيتترجم على طول.\n"
             "اللغة الأصلية بتتعرف لوحدها." + (f"\n\n✅ الوضع شغال حالياً ← {lname(cur)}" if cur else ""))
     kb = lang_grid("tr:set:", "home" if edit else None)
     if edit:
@@ -211,7 +213,7 @@ async def callback(update, context):
         context.user_data["tr_mode"] = lang
         await q.answer(f"✅ {lname(lang)}")
         await core.safe_edit(q, f"✅ <b>وضع الترجمة شغال</b>\n\n🎯 الترجمة إلى: <b>{lname(lang)}</b>\n\n"
-                                "✍️ ابعت أي نص دلوقتي وهترجمهولك.",
+                                "✍️ ابعت نص أو 🖼️ صورة أو 🎙️ فويس وهترجمهولك.",
                              reply_markup=KB([[B("🔄 غيّر اللغة", callback_data="tr:menu")],
                                               [B("⛔ إنهاء الترجمة", callback_data="tr:off")]]), parse_mode="HTML")
     elif cb == "tr:off":
@@ -244,3 +246,117 @@ def start_button(data):
     if not data.get("translate_on", True):
         return None
     return B("🌐 المترجم", callback_data="tr:menu")
+
+
+# ==================== ترجمة الصور والفويسات ====================
+import base64
+import os
+
+TLNAME = {"ar": "Arabic", "en": "English", "fr": "French"}
+
+
+def gemini_key():
+    return core.load().get("gemini_key") or os.environ.get("GEMINI_API_KEY", "")
+
+
+def _gemini(parts, key):
+    model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+    body = json.dumps({"contents": [{"parts": parts}], "generationConfig": {"temperature": 0.2}}).encode()
+    req = urllib.request.Request(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}",
+        data=body, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        j = json.loads(r.read().decode())
+    return "".join(p.get("text", "") for p in j["candidates"][0]["content"]["parts"]).strip()
+
+
+def _ocr_space(raw):
+    import uuid
+    bnd = uuid.uuid4().hex
+    fields = {"apikey": os.environ.get("OCR_SPACE_KEY", "helloworld"), "OCREngine": "3", "language": "auto"}
+    body = b""
+    for k, v in fields.items():
+        body += f"--{bnd}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode()
+    body += (f"--{bnd}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"i.jpg\"\r\n"
+             "Content-Type: image/jpeg\r\n\r\n").encode() + raw + f"\r\n--{bnd}--\r\n".encode()
+    req = urllib.request.Request("https://api.ocr.space/parse/image", data=body,
+                                 headers={"Content-Type": f"multipart/form-data; boundary={bnd}"})
+    with urllib.request.urlopen(req, timeout=40) as r:
+        j = json.loads(r.read().decode())
+    return "\n".join(x.get("ParsedText", "") for x in (j.get("ParsedResults") or [])).strip()
+
+
+async def _download(context, file_id):
+    f = await context.bot.get_file(file_id)
+    return bytes(await f.download_as_bytearray())
+
+
+async def media_translate(msg, context, src_msg, tl):
+    """src_msg فيها صورة أو فويس. بيرجع True لو اتعاملت معاها."""
+    photo = src_msg.photo[-1] if src_msg.photo else None
+    if not photo and src_msg.document and (src_msg.document.mime_type or "").startswith("image/"):
+        photo = src_msg.document
+    audio = src_msg.voice or src_msg.audio or src_msg.video_note
+    if not photo and not audio:
+        return False
+    tl = tl or "ar"
+    key = gemini_key()
+    await context.bot.send_chat_action(msg.chat_id, "typing")
+    wait = await msg.reply_text("⏳ جاري قراءة " + ("الصورة" if photo else "الفويس") + " وترجمتها...")
+    out, orig = None, None
+    try:
+        raw = await _download(context, (photo or audio).file_id)
+        if key:
+            mime = "image/jpeg" if photo else (getattr(audio, "mime_type", None) or "audio/ogg")
+            what = "image" if photo else "audio"
+            prompt = (f"First transcribe ALL the text/speech in this {what} exactly as is, then translate it to {TLNAME[tl]}. "
+                      "Reply in exactly this format and nothing else:\nORIGINAL:\n<text>\nTRANSLATION:\n<translation>\n"
+                      "If there is no text/speech reply: NONE")
+            res = await asyncio.to_thread(_gemini, [{"text": prompt}, {"inline_data": {"mime_type": mime, "data": base64.b64encode(raw).decode()}}], key)
+            if res.strip() != "NONE" and "TRANSLATION:" in res:
+                orig, out = res.split("TRANSLATION:", 1)
+                orig = orig.replace("ORIGINAL:", "").strip()
+                out = out.strip()
+        elif photo:
+            orig = await asyncio.to_thread(_ocr_space, raw)
+            if orig:
+                out, _, tl = await translate(orig, tl)
+        else:
+            await wait.edit_text("🎙️ ترجمة الفويسات لسه مش متفعلة من الإدارة")
+            return True
+    except Exception as e:
+        core.logger.warning(f"media translate failed: {e}")
+    if not out:
+        await wait.edit_text("⚠️ ملقيتش كلام واضح أترجمه" if orig is not None else "⚠️ معرفتش أقرأها، جرب تاني")
+        return True
+    context.user_data["tr_last"] = (orig or "")[:3000]
+    icon = "🖼️" if photo else "🎙️"
+    txt = (f"{icon} <b>النص الأصلي:</b>\n{html.escape(orig[:1500])}\n\n"
+           f"🌐 <b>الترجمة ({lname(tl)}):</b>\n{html.escape(out)}")[:4096]
+    await wait.edit_text(txt, parse_mode="HTML", reply_markup=result_kb(msg.chat.type == "private"))
+    return True
+
+
+async def on_media(update, context):
+    msg = update.message
+    if not msg or msg.chat.type != "private" or not enabled():
+        return
+    if not context.user_data.get("tr_mode") or context.user_data.get("waiting"):
+        return
+    if await media_translate(msg, context, msg, context.user_data["tr_mode"]):
+        raise ApplicationHandlerStop
+
+
+async def set_gemini(update, context):
+    data = core.load()
+    if not core.is_admin(update.effective_user.id, data):
+        return
+    k = (context.args or [""])[0].strip()
+    data["gemini_key"] = k
+    core.save(data)
+    try:
+        await update.message.delete()
+    except Exception:
+        pass
+    await update.effective_chat.send_message("✅ اتحفظ مفتاح Gemini" if k else "🗑️ اتشال المفتاح")
+    raise ApplicationHandlerStop
