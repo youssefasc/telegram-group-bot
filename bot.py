@@ -361,6 +361,10 @@ def extra_user_buttons(data):
         row = list(b) + ([g] if g else [])
         if row:
             rows.append(row)
+        import extras
+        t = extras.start_button(data)
+        if t:
+            rows.append([t])
     except Exception as e:
         logger.error(f"extra buttons: {e}")
     return rows
@@ -2143,9 +2147,10 @@ def build_app():
     import library
     import forcesub
     import extras
-    app.add_handler(MessageHandler(filters.ChatType.PRIVATE & filters.REPLY, extras.admin_reply), group=-3)
-    app.add_handler(TypeHandler(Update, forcesub.gate), group=-2)
-    app.add_handler(MessageHandler(filters.TEXT & filters.Regex(extras.TRIG), extras.on_translate), group=-1)
+    app.add_handler(MessageHandler(filters.ChatType.PRIVATE & filters.REPLY, extras.admin_reply), group=-11)
+    app.add_handler(TypeHandler(Update, forcesub.gate), group=-10)
+    app.add_handler(MessageHandler(filters.TEXT, extras.on_text), group=-5)
+    app.add_handler(CallbackQueryHandler(extras.callback, pattern=r"^tr:"))
     app.add_handler(CallbackQueryHandler(forcesub.admin_cb, pattern=r"^afs"))
     app.add_handler(CommandHandler("start", start, filters=filters.ChatType.PRIVATE))
     app.add_handler(CommandHandler("admin", admin_command, filters=filters.ChatType.PRIVATE))
