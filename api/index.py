@@ -87,41 +87,6 @@ class handler(BaseHTTPRequestHandler):
             host = self.headers.get("x-forwarded-host") or self.headers.get("host")
             ok, url = _run(_setup(f"https://{host}"), 60)
             return self._reply(200, f"webhook set: {ok} -> {url}")
-        if "addexams=0b4462bb5a2e27b3" in (self.path or ""):
-            import extras, answers, traceback
-            async def _x():
-                app = await _get_app()
-                data = bot.load()
-                a = answers.get(data)
-                out = {}
-                for key, pid in (("t1", 3276), ("t2", 3278)):
-                    urls, txt = extras.tme_post_photos("flawcuchannel", pid)
-                    ids = []
-                    for u in urls:
-                        import urllib.request as _u
-                        raw = _u.urlopen(_u.Request(u, headers={"User-Agent": "Mozilla/5.0"}), timeout=30).read()
-                        m = await app.bot.send_photo(bot.ADMIN_ID, raw, caption=f"🗂️ حفظ جدول امتحانات ({key})")
-                        ids.append(m.photo[-1].file_id)
-                    out[key] = ids
-                a["pages"]["p_exams"] = {"text": "📝 جداول الامتحانات\nاختار الجدول 👇", "buttons": [
-                    [{"text": "📝 امتحانات الترم الأول 2026-2027", "photo": out["t1"]}],
-                    [{"text": "🔁 امتحانات الدور التاني (التخلفات)", "photo": out["t2"]}],
-                    [{"text": "حذف هذه الرسالة ❌", "delete": True}]]}
-                w = a["pages"]["p_words"]["buttons"]
-                if not any(b.get("page") == "p_exams" for r in w for b in r):
-                    for i, r in enumerate(w):
-                        if any(b.get("page") == "p_table" for b in r):
-                            r.append({"text": "📝 جداول الامتحانات", "page": "p_exams"})
-                            break
-                if not any(t["id"] == "t10" for t in a["triggers"]):
-                    a["triggers"].append({"id": "t10", "keywords": ["امتحانات", "امتحان", "الامتحانات"], "page": "p_exams", "where": "all", "on": True})
-                bot.save(data)
-                bot.flush()
-                return repr(out)
-            try:
-                return self._reply(200, _run(_x(), 120))
-            except Exception:
-                return self._reply(200, traceback.format_exc()[-1500:])
         if "diag=1" in (self.path or ""):
             async def _d():
                 app = await _get_app()
