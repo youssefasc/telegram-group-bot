@@ -291,24 +291,21 @@ def action_label(action):
 
 # ==================== ADMIN PANEL HOME ====================
 def admin_home_kb(data):
-    B_ = InlineKeyboardButton
-    allow = "✅" if data.get("allow_groups", True) else "❌"
-    fs = (data.get("force_sub") or {}).get("enabled")
-    lib_on = (data.get("library") or {}).get("enabled", True)
-    H = lambda t: [B_(f"━━━  {t}  ━━━", callback_data="noop")]
+    def M(t, cb):  # زرار قسم (أزرق)
+        return InlineKeyboardButton(t, callback_data=cb, api_kwargs={"style": "primary"})
+
+    def T(t, on, cb):  # زرار تشغيل/إيقاف: أخضر شغال، أحمر واقف
+        return InlineKeyboardButton(f"{t}: {'شغال' if on else 'واقف'}", callback_data=cb,
+                                    api_kwargs={"style": "success" if on else "danger"})
     return InlineKeyboardMarkup([
-        [B_("📢 برودكاست", callback_data="admin_broadcast_menu"), B_("📊 الإحصائيات", callback_data="admin_stats")],
-        H("📝 محتوى البوت"),
-        [B_(f"📚 المكتبة {'✅' if lib_on else '❌'}", callback_data="alib:root"), B_("🎓 دليل الطالب والردود", callback_data="aans")],
-        [B_("💬 رسالة الترحيب", callback_data="admin_welcome")],
-        H("👥 المجموعات والقنوات"),
-        [B_("📢 القنوات", callback_data="admin_channels"), B_("👥 المجموعات", callback_data="admin_groups")],
-        [B_(f"🔓 دخول البوت لجروبات جديدة {allow}", callback_data="admin_toggle_groups")],
-        H("👤 المستخدمين والحماية"),
-        [B_(f"🔒 الاشتراك الإجباري {'✅' if fs else '❌'}", callback_data="afs")],
-        [B_(f"🌐 الترجمة {'✅' if data.get('translate_on', True) else '❌'}", callback_data="admin_tg_tr"),
-         B_(f"🔔 إشعار مستخدم جديد {'✅' if data.get('notify_new', True) else '❌'}", callback_data="admin_tg_nn")],
-        [B_("👮 الأدمنز", callback_data="admin_admins"), B_("🚫 المحظورون", callback_data="admin_banned")],
+        [M("📢 برودكاست", "admin_broadcast_menu"), M("📊 الإحصائيات", "admin_stats")],
+        [M("💬 رسالة الترحيب", "admin_welcome"), M("🎓 دليل الطالب والردود", "aans")],
+        [M("🔒 الاشتراك الإجباري", "afs"), M("📚 مكتبة الكتب", "alib:root")],
+        [M("📢 القنوات", "admin_channels"), M("👥 المجموعات", "admin_groups")],
+        [M("🚫 المحظورون", "admin_banned"), M("👮 الأدمنز", "admin_admins")],
+        [T("🌐 الترجمة", data.get("translate_on", True), "admin_tg_tr"),
+         T("🔔 إشعار عضو جديد", data.get("notify_new", True), "admin_tg_nn")],
+        [T("🔓 دخول جروبات جديدة", data.get("allow_groups", True), "admin_toggle_groups")],
     ])
 
 
@@ -319,8 +316,10 @@ async def show_admin_home(update, context, data=None):
     chs = data.get("channels", {})
     groups = len([g for g in data.get("groups", {}) if g not in chs])
     text = (f"🎛️ *لوحة التحكم*\n\n"
-            f"👤 المستخدمين: *{users}*   👥 المجموعات: *{groups}*   📢 القنوات: *{len(chs)}*\n\n"
-            f"اختار القسم اللي عايزه 👇")
+            f"👤 المستخدمين: *{users}*\n👥 المجموعات: *{groups}*\n📢 القنوات: *{len(chs)}*\n\n"
+            f"📚 المكتبة: {'✅ شغالة' if (data.get('library') or {}).get('enabled', True) else '⛔ مقفولة'}\n"
+            f"🔒 الاشتراك الإجباري: {'✅ شغال' if (data.get('force_sub') or {}).get('enabled') else '⛔ واقف'}\n\n"
+            f"اختار القسم 👇")
     kb = admin_home_kb(data)
     if update.callback_query:
         await safe_edit(update.callback_query, text, reply_markup=kb, parse_mode="Markdown")
