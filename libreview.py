@@ -101,7 +101,7 @@ def card(data, rid):
             [B("📖 اختار المادة", callback_data=f"lrv:sl:{rid}"), B("🎓 غيّر الفرقة", callback_data=f"lrv:yl:{rid}")]]
     if it["groups"] and it["subject"]:
         rows.append([B("✅ اعتماد وإضافة للمكتبة", callback_data=f"lrv:ok:{rid}")])
-    rows.append([B("⏭️ تخطي", callback_data=f"lrv:sk:{rid}")])
+    rows.append([B("⏭️ تخطي", callback_data=f"lrv:sk:{rid}"), B("🗑️ حذف الكتاب", callback_data=f"lrv:del:{rid}")])
     return txt, KB(rows)
 
 
@@ -167,6 +167,17 @@ async def callback(update, context):
         it["state"] = "done"
         core.save(data)
         await qq.answer("✅ اتضاف")
+    elif act == "del":
+        R["items"].pop(rid, None)
+        core.save(data)
+        await qq.answer("🗑️ اتحذف")
+        try:
+            await qq.message.delete()
+            if qq.message.reply_to_message:
+                await qq.message.reply_to_message.delete()
+        except Exception:
+            pass
+        return
     elif act == "sk":
         it["state"] = "skip"
     elif act == "re":
