@@ -87,6 +87,12 @@ class handler(BaseHTTPRequestHandler):
             host = self.headers.get("x-forwarded-host") or self.headers.get("host")
             ok, url = _run(_setup(f"https://{host}"), 60)
             return self._reply(200, f"webhook set: {ok} -> {url}")
+        if "ren=" in (self.path or "") and (bot.load().get("ren_key") or "~") in self.path:
+            import renamer
+            try:
+                return self._reply(200, _run(renamer.run(), 280))
+            except Exception as e:
+                return self._reply(200, f"err {e}")
         if "diag=1" in (self.path or ""):
             async def _d():
                 app = await _get_app()
