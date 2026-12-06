@@ -58,9 +58,24 @@ async def send_post(bot, chat_id, p):
     return await bot.send_document(chat_id, p["fid"], **cap, **kw)
 
 
+def _targets(data, channels):
+    chs = data.get("channels", {})
+    out = []
+    if channels:
+        for cid, c in chs.items():
+            t = (c.get("title") if isinstance(c, dict) else None) or (data.get("groups", {}).get(cid) or {}).get("title") or cid
+            out.append((cid, t))
+    else:
+        for gid, g in data.get("groups", {}).items():
+            if gid not in chs and gid.startswith("-"):
+                out.append((gid, g.get("title") or gid))
+    return out
+
+
 def _menu_kb(pid):
     return KB([
-        [B("📤 ابعته لجروب / قناة", callback_data=f"pm:to:{pid}", api_kwargs={"style": "primary"})],
+        [B("📢 ابعته لقناة", callback_data=f"pm:toc:{pid}", api_kwargs={"style": "primary"}),
+         B("👥 ابعته لجروب", callback_data=f"pm:tog:{pid}", api_kwargs={"style": "primary"})],
         [B("🔗 شارك المنشور (إنلاين)", switch_inline_query=f"post {pid}", api_kwargs={"style": "success"})],
         [B("✏️ غيّر الأزرار", callback_data=f"pm:eb:{pid}"), B("🗑️ احذف", callback_data=f"pm:del:{pid}")],
         [B("🔙 المنشورات", callback_data="pm:home")],
@@ -119,17 +134,32 @@ async def callback(update, context):
         core.save(data)
         await q.answer("اتحذف")
         return await show_home(q, data)
-    if act == "to":
-        chs = data.get("channels", {})
-        rows = []
-        for gid, g in data.get("groups", {}).items():
-            rows.append([B(("📢 " if gid in chs else "👥 ") + (g.get("title") or gid)[:35], callback_data=f"pm:go:{pid}:{gid}")])
-        for cid, c in chs.items():
-            if cid not in data.get("groups", {}):
-                rows.append([B("📢 " + ((c.get("title") if isinstance(c, dict) else None) or cid)[:35], callback_data=f"pm:go:{pid}:{cid}")])
-        rows.append([B("✍️ قناة تانية (اكتب يوزرها)", callback_data=f"pm:at:{pid}")])
+    if act in ("toc", "tog"):
+        chans = act == "toc"
+        targets = _targets(data, chans)
+        rows = [[B(("📢 كل القنوات" if chans else "👥 كل الجروبات") + f" ({len(targets)})",
+                   callback_data=f"pm:all{'c' if chans else 'g'}:{pid}", api_kwargs={"style": "success"})]]
+        for tid, title in targets:
+            rows.append([B(("📢 " if chans else "👥 ") + title[:35], callback_data=f"pm:go:{pid}:{tid}")])
+        if chans:
+            rows.append([B("✍️ قناة تانية (اكتب يوزرها)", callback_data=f"pm:at:{pid}")])
         rows.append([B("🔙 رجوع", callback_data=f"pm:back:{pid}")])
-        return await core.safe_edit(q, "📤 تبعته فين؟\n(لازم البوت يكون أدمن في القناة)", KB(rows))
+        return await core.safe_edit(q, ("📢 تبعته لأنهي قناة؟" if chans else "👥 تبعته لأنهي جروب؟") +
+                                    "\n(لازم البوت يكون أدمن هناك)", KB(rows))
+    if act in ("allc", "allg"):
+        targets = _targets(data, act == "allc")
+        await q.answer("⏳ جاري الإرسال...")
+        ok, bad = 0, []
+        for tid, title in targets:
+            try:
+                await send_post(context.bot, int(tid), p)
+                ok += 1
+            except Exception:
+                bad.append(title)
+        txt = f"✅ اتبعت لـ {ok} من {len(targets)}"
+        if bad:
+            txt += "\n\n❌ مبعتش لـ:\n" + "\n".join("• " + t for t in bad[:20]) + "\n(غالباً البوت مش أدمن هناك)"
+        return await q.message.reply_text(txt, reply_markup=_menu_kb(pid))
     if act == "back":
         return await core.safe_edit(q, "👆 تعمل في المنشور إيه؟", _menu_kb(pid))
     if act == "at":
