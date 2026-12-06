@@ -98,7 +98,9 @@ class handler(BaseHTTPRequestHandler):
                     urls, txt = extras.tme_post_photos("flawcuchannel", pid)
                     ids = []
                     for u in urls:
-                        m = await app.bot.send_photo(bot.ADMIN_ID, u, caption=f"🗂️ حفظ جدول امتحانات ({key})")
+                        import urllib.request as _u
+                        raw = _u.urlopen(_u.Request(u, headers={"User-Agent": "Mozilla/5.0"}), timeout=30).read()
+                        m = await app.bot.send_photo(bot.ADMIN_ID, raw, caption=f"🗂️ حفظ جدول امتحانات ({key})")
                         ids.append(m.photo[-1].file_id)
                     out[key] = ids
                 a["pages"]["p_exams"] = {"text": "📝 جداول الامتحانات\nاختار الجدول 👇", "buttons": [
