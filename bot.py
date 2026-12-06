@@ -306,6 +306,8 @@ def admin_home_kb(data):
         [B_(f"🔓 دخول البوت لجروبات جديدة {allow}", callback_data="admin_toggle_groups")],
         H("👤 المستخدمين والحماية"),
         [B_(f"🔒 الاشتراك الإجباري {'✅' if fs else '❌'}", callback_data="afs")],
+        [B_(f"🌐 الترجمة {'✅' if data.get('translate_on', True) else '❌'}", callback_data="admin_tg_tr"),
+         B_(f"🔔 إشعار مستخدم جديد {'✅' if data.get('notify_new', True) else '❌'}", callback_data="admin_tg_nn")],
         [B_("👮 الأدمنز", callback_data="admin_admins"), B_("🚫 المحظورون", callback_data="admin_banned")],
     ])
 
@@ -371,11 +373,14 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if is_banned(user.id, data):
         await update.message.reply_text("⛔ أنت محظور من استخدام هذا البوت.")
         return
+    import extras
+    is_new = extras.register(user, data)
+    if is_new:
+        save(data)
+        await extras.notify_new_user(context, user, data)
     if context.args and context.args[0] == "books":
-        register_user(user, data)
         save(data)
         return await library_cmd(update, context)
-    register_user(user, data)
     data["stats"]["messages"] = data["stats"].get("messages", 0) + 1
     save(data)
     welcome = data["welcome"]
@@ -597,6 +602,12 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     # ===== callbacks عامة للمستخدمين =====
     if cb == "noop":
+        return
+    if cb in ("admin_tg_tr", "admin_tg_nn") and is_admin(user_id, data):
+        k = "translate_on" if cb == "admin_tg_tr" else "notify_new"
+        data[k] = not data.get(k, True)
+        save(data)
+        await show_admin_home(update, context, data)
         return
     if cb == "send_suggestion":
         context.user_data["waiting"] = "user_suggestion"
@@ -1633,7 +1644,10 @@ async def handle_private_message(update: Update, context: ContextTypes.DEFAULT_T
     if is_banned(user.id, data):
         return
 
-    register_user(user, data)
+    import extras
+    if extras.register(user, data):
+        save(data)
+        await extras.notify_new_user(context, user, data)
     data["stats"]["messages"] = data["stats"].get("messages", 0) + 1
 
     save(data)
@@ -2129,7 +2143,10 @@ def build_app():
     app = Application.builder().token(BOT_TOKEN).build()
     import library
     import forcesub
+    import extras
+    app.add_handler(MessageHandler(filters.ChatType.PRIVATE & filters.REPLY, extras.admin_reply), group=-3)
     app.add_handler(TypeHandler(Update, forcesub.gate), group=-2)
+    app.add_handler(MessageHandler(filters.TEXT & filters.Regex(extras.TRIG), extras.on_translate), group=-1)
     app.add_handler(CallbackQueryHandler(forcesub.admin_cb, pattern=r"^afs"))
     app.add_handler(CommandHandler("start", start, filters=filters.ChatType.PRIVATE))
     app.add_handler(CommandHandler("admin", admin_command, filters=filters.ChatType.PRIVATE))
