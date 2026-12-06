@@ -193,6 +193,11 @@ async def callback(update, context):
         it["state"] = "done"
         core.save(data)
         await qq.answer("✅ اتضاف")
+        try:
+            import renamer  # يغيّر اسم ملف الـPDF لاسم المادة
+            await renamer.run(60)
+        except Exception as e:
+            core.logger.warning(f"rename failed: {e}")
     elif act == "del":
         R["items"].pop(rid, None)
         core.save(data)
