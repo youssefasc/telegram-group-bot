@@ -29,6 +29,28 @@ def _styled_to_dict(self, recursive=True):
 
 
 _IKB.to_dict = _styled_to_dict
+
+# ===== الرد على الضغطة مرة واحدة بس (تليجرام بيرفض التانية وبيوقف الكود) =====
+from telegram import CallbackQuery as _CQ
+_orig_answer = _CQ.answer
+_answered = {}
+
+
+async def _answer_once(self, *a, **k):
+    import time as _t
+    now = _t.time()
+    if self.id in _answered:
+        return True
+    if len(_answered) > 5000:
+        _answered.clear()
+    _answered[self.id] = now
+    try:
+        return await _orig_answer(self, *a, **k)
+    except Exception:
+        return False
+
+
+_CQ.answer = _answer_once
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, ChatPermissions
 from telegram.ext import (
     Application, CommandHandler, MessageHandler,
@@ -700,8 +722,14 @@ async def show_exceptions(update, context, gid, data):
 
 # ==================== CALLBACKS ====================
 async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        await _handle_callback(update, context)
+    finally:
+        await update.callback_query.answer()  # لو محدش رد، رد فاضي (ولو اترد قبل كده مش هيعمل حاجة)
+
+
+async def _handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
-    await query.answer()
     cb = query.data
     user_id = query.from_user.id
     data = load()
@@ -1067,14 +1095,19 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "anti_words", "anti_words_list", "anti_words_action", "anti_words_threshold", "anti_words_mute_duration",
             "exceptions_users", "exceptions_links", "locks",
         ]
-        for key in keys_to_copy:
+        import copy as _copy
+        for key in keys_to_copy + ["welcome_year_buttons"]:
             if key in src:
-                dst[key] = src[key]
+                dst[key] = _copy.deepcopy(src[key])
         save(data)
         src_title = src.get("title", from_gid)
         dst_title = dst.get("title", to_gid)
-        await query.answer(f"✅ تم نسخ الإعدادات من {src_title}", show_alert=True)
-        await show_group_settings(update, context, to_gid, data)
+        await safe_edit(update.callback_query,
+            f"✅ *تم نسخ الإعدادات*\n\nمن: {src_title}\nإلى: {dst_title}\n\n"
+            "اتنسخ: الترحيب، المغادرة، حظر الروابط واليوزر والفورورد والكلمات، الاستثناءات، والأقفال.",
+            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⚙️ إعدادات المجموعة", callback_data=f"group_{to_gid}")],
+                                               [InlineKeyboardButton("🔙 المجموعات", callback_data="admin_groups")]]),
+            parse_mode="Markdown")
 
     elif cb.startswith("gleave_group_"):
         gid = cb[13:]
