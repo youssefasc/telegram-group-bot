@@ -189,7 +189,7 @@ async def callback(update, context):
                 sn = library.new_node(lib, gn, it["subject"])
             files = lib["nodes"][sn].setdefault("files", [])
             if not any(f.get("file_id") == it["file_id"] for f in files):
-                files.append({"type": "document", "file_id": it["file_id"], "name": it["name"]})
+                files.append({"type": "document", "file_id": it["file_id"], "name": lib["nodes"][sn]["title"], "orig": it["name"]})
         it["state"] = "done"
         core.save(data)
         await qq.answer("✅ اتضاف")
@@ -237,3 +237,16 @@ async def handle_input(update, context, data, waiting):
         core.save(data)
         t, kb = card(data, rid)
         await update.message.reply_text(t, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+
+
+import re as _re
+def clean_name(n, fallback):
+    """اسم المادة بس: يشيل الدكاترة والكلام الدعائي والسنين والمجموعات."""
+    t = _re.sub(r"\.(pdf|docx?|pptx?)$", "", n or "", flags=_re.I).replace("_", " ")
+    t = _re.sub(r"\(\d+\)", " ", t)
+    t = _re.split(r"\s(?:أ\.?\s?د|د\.?|دكتور|دكتوره|للدكتور|الدكتور|ا\.د)\s|\sد\.", " " + t + " ")[0]
+    t = _re.sub(r"حامي\s*الديار|كتاب|مقرر|كامل|مجموع[هة]\s*[أابجـ،,\s]*|الفرق[هة]\s*\S+|\b(19|20)\d\d\b|[٠-٩]+|\d+", " ", t)
+    t = _re.sub(r"\s[أابج](\s|$)", " ", " " + t + " ")
+    t = _re.sub(r"[ـ،,\-]+", " ", t)
+    t = _re.sub(r"\s+", " ", t).strip()
+    return t if len(t) >= 4 else fallback

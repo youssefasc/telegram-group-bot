@@ -68,7 +68,9 @@ def user_button(data):
 
 # ==================== SENDING ====================
 async def send_file(bot, chat_id, f, caption):
-    kw = {"caption": caption} if caption else {}
+    title = f.get("name") if f.get("type", "document") == "document" and "file_id" in f else None
+    cap = "\n\n".join(x for x in (f"📘 {title}" if title else None, caption) if x)
+    kw = {"caption": cap} if cap else {}
     if "file_id" in f:
         t = f.get("type", "document")
         fid = f["file_id"]
