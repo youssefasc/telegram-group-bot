@@ -263,6 +263,65 @@ def build_kb(buttons):
             keyboard.append([InlineKeyboardButton(btn["text"], url=btn["url"])])
     return InlineKeyboardMarkup(keyboard) if keyboard else None
 
+def our_usernames(data):
+    """يوزرات قنواتنا (المسجلة في البوت + اللي في صفحات القنوات)."""
+    out = {(c.get("username") or "").lstrip("@").lower() for c in data.get("channels", {}).values()}
+    try:
+        import forcesub
+        out |= {u.lower() for u in forcesub.bot_channels(data)}
+    except Exception:
+        pass
+    out.discard("")
+    return out
+
+
+def is_our_link(url, ours):
+    m = re.search(r"(?:t\.me|telegram\.me)/([A-Za-z0-9_]{4,})", url, re.I)
+    return bool(m and m.group(1).lower() in ours)
+
+
+def is_our_forward(msg, data):
+    o = getattr(msg, "forward_origin", None)
+    ch = getattr(o, "chat", None) or getattr(o, "sender_chat", None)
+    if not ch:
+        return False
+    return str(ch.id) in data.get("channels", {}) or (ch.username or "").lower() in our_usernames(data)
+
+
+def _norm(t):
+    return (t or "").replace("ة", "ه").replace("أ", "ا").replace("إ", "ا")
+
+
+def year_buttons(data, title):
+    """أزرار قنوات الفرقة اللي اسمها في عنوان الجروب (من صفحة «قنوات فرقتك»)."""
+    try:
+        import answers
+        pages = answers.get(data)["pages"]
+    except Exception:
+        return []
+    nt = _norm(title)
+    for row in pages.get("p_ch", {}).get("buttons", []):
+        for b in row:
+            pid = b.get("page")
+            label = _norm(b.get("text", "")).replace("الفرقه", "").strip()
+            if pid and label and label in nt and pid in pages:
+                rows = []
+                for r in pages[pid].get("buttons", []):
+                    line = [InlineKeyboardButton(x["text"], url=x["url"]) for x in r if x.get("url")]
+                    if line:
+                        rows.append(line)
+                return rows
+    return []
+
+
+def welcome_kb(data, g, chat):
+    base = build_kb(g.get("welcome_buttons", []))
+    rows = list(base.inline_keyboard) if base else []
+    if g.get("welcome_year_buttons", True):
+        rows += year_buttons(data, chat.title or g.get("title", ""))
+    return InlineKeyboardMarkup(rows) if rows else None
+
+
 async def safe_edit(query, text, reply_markup=None, parse_mode="Markdown"):
     """تعديل الرسالة مع fallback لرسالة جديدة"""
     # حاول تعدل الرسالة الأول
@@ -1748,13 +1807,14 @@ async def handle_group_message(update: Update, context: ContextTypes.DEFAULT_TYP
     logger.info(f"anti_links={g['anti_links']}, text={bool(msg.text)}")
     if g["anti_links"] and msg.text:
         exc_links = g.get("exceptions_links", [])
+        _ours = our_usernames(data)
         link_pattern = r'(https?://|t\.me/|www\.)[^\s]+'
         links_found = re.findall(link_pattern, msg.text, re.IGNORECASE)
         logger.info(f"Links found: {links_found}")
         has_forbidden_link = False
         for lf in re.finditer(link_pattern, msg.text, re.IGNORECASE):
             url = lf.group()
-            if not any(exc in url for exc in exc_links):
+            if not any(exc in url for exc in exc_links) and not is_our_link(url, _ours):
                 has_forbidden_link = True
                 break
         logger.info(f"has_forbidden_link={has_forbidden_link}")
@@ -1772,7 +1832,8 @@ async def handle_group_message(update: Update, context: ContextTypes.DEFAULT_TYP
 
     # فحص اليوزر نيم
     if not deleted and g["anti_username"] and msg.text:
-        if re.search(r'@\w+', msg.text):
+        _ours = our_usernames(data)
+        if any(u.lower() not in _ours for u in re.findall(r'@(\w+)', msg.text)):
             g["violations"][uid]["username"] += 1
             if g["violations"][uid]["username"] >= g["anti_username_threshold"]:
                 g["violations"][uid]["username"] = 0
@@ -1802,7 +1863,7 @@ async def handle_group_message(update: Update, context: ContextTypes.DEFAULT_TYP
             deleted = True
 
     # فحص الفورورد
-    if not deleted and g["anti_forward"] and msg.forward_origin:
+    if not deleted and g["anti_forward"] and msg.forward_origin and not is_our_forward(msg, data):
         g["violations"][uid]["forward"] += 1
         if g["violations"][uid]["forward"] >= g["anti_forward_threshold"]:
             g["violations"][uid]["forward"] = 0
@@ -1870,7 +1931,7 @@ async def handle_member_update(update: Update, context: ContextTypes.DEFAULT_TYP
             if uid not in seen:
                 g.setdefault("seen_members", []).append(uid)
             welcome_text = g["welcome_text"].replace("{name}", f"[{user.first_name}](tg://user?id={user.id})").replace("{group}", chat.title or "")
-            kb = build_kb(g.get("welcome_buttons", []))
+            kb = welcome_kb(data, g, chat)
             try:
                 await context.bot.send_message(chat.id, welcome_text, reply_markup=kb, parse_mode="Markdown")
             except:
@@ -2141,7 +2202,7 @@ async def handle_new_member_message(update: Update, context: ContextTypes.DEFAUL
         welcome_text = g.get("welcome_text", "أهلاً {name}!").replace(
             "{name}", f"[{user.first_name}](tg://user?id={user.id})"
         ).replace("{group}", chat.title or "")
-        kb = build_kb(g.get("welcome_buttons", []))
+        kb = welcome_kb(data, g, chat)
         try:
             await context.bot.send_message(chat.id, welcome_text, reply_markup=kb, parse_mode="Markdown")
         except Exception as e:
