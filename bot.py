@@ -12,7 +12,7 @@ _orig_to_dict = _IKB.to_dict
 
 def _styled_to_dict(self, recursive=True):
     d = _orig_to_dict(self, recursive=recursive)
-    if "style" in d:
+    if "style" in d or self.callback_data == "noop":
         return d
     t = self.text or ""
     cb = self.callback_data if isinstance(self.callback_data, str) else ""
@@ -291,25 +291,34 @@ def action_label(action):
 
 # ==================== ADMIN PANEL HOME ====================
 def admin_home_kb(data):
+    B_ = InlineKeyboardButton
     allow = "✅" if data.get("allow_groups", True) else "❌"
+    fs = (data.get("force_sub") or {}).get("enabled")
+    lib_on = (data.get("library") or {}).get("enabled", True)
+    H = lambda t: [B_(f"━━━  {t}  ━━━", callback_data="noop")]
     return InlineKeyboardMarkup([
-        [InlineKeyboardButton("📊 الإحصائيات", callback_data="admin_stats")],
-        [InlineKeyboardButton("💬 رسالة الترحيب في الخاص", callback_data="admin_welcome")],
-        [InlineKeyboardButton("💡 الردود الذكية (كلمات ← رد)", callback_data="aans")],
-        [InlineKeyboardButton("📚 مكتبة الكتب", callback_data="alib:root")],
-        [InlineKeyboardButton("🔒 الاشتراك الإجباري", callback_data="afs")],
-        [InlineKeyboardButton("👥 إدارة المجموعات", callback_data="admin_groups")],
-        [InlineKeyboardButton("📢 إدارة القنوات", callback_data="admin_channels")],
-        [InlineKeyboardButton("📢 برودكاست", callback_data="admin_broadcast_menu")],
-        [InlineKeyboardButton("🚫 المحظورون", callback_data="admin_banned")],
-        [InlineKeyboardButton("👮 الأدمنز", callback_data="admin_admins")],
-        [InlineKeyboardButton(f"🔓 انضمام للمجموعات: {allow}", callback_data="admin_toggle_groups")],
+        [B_("📢 برودكاست", callback_data="admin_broadcast_menu"), B_("📊 الإحصائيات", callback_data="admin_stats")],
+        H("📝 محتوى البوت"),
+        [B_(f"📚 المكتبة {'✅' if lib_on else '❌'}", callback_data="alib:root"), B_("🎓 دليل الطالب والردود", callback_data="aans")],
+        [B_("💬 رسالة الترحيب", callback_data="admin_welcome")],
+        H("👥 المجموعات والقنوات"),
+        [B_("📢 القنوات", callback_data="admin_channels"), B_("👥 المجموعات", callback_data="admin_groups")],
+        [B_(f"🔓 دخول البوت لجروبات جديدة {allow}", callback_data="admin_toggle_groups")],
+        H("👤 المستخدمين والحماية"),
+        [B_(f"🔒 الاشتراك الإجباري {'✅' if fs else '❌'}", callback_data="afs")],
+        [B_("👮 الأدمنز", callback_data="admin_admins"), B_("🚫 المحظورون", callback_data="admin_banned")],
     ])
+
 
 async def show_admin_home(update, context, data=None):
     if data is None:
         data = load()
-    text = "🎛️ *لوحة التحكم الرئيسية*"
+    users = len(data.get("users", {}))
+    chs = data.get("channels", {})
+    groups = len([g for g in data.get("groups", {}) if g not in chs])
+    text = (f"🎛️ *لوحة التحكم*\n\n"
+            f"👤 المستخدمين: *{users}*   👥 المجموعات: *{groups}*   📢 القنوات: *{len(chs)}*\n\n"
+            f"اختار القسم اللي عايزه 👇")
     kb = admin_home_kb(data)
     if update.callback_query:
         await safe_edit(update.callback_query, text, reply_markup=kb, parse_mode="Markdown")
@@ -587,6 +596,8 @@ async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     logger.info(f"=== CALLBACK: '{cb}' from user {user_id} ===")
 
     # ===== callbacks عامة للمستخدمين =====
+    if cb == "noop":
+        return
     if cb == "send_suggestion":
         context.user_data["waiting"] = "user_suggestion"
         kb = InlineKeyboardMarkup([[InlineKeyboardButton("❌ إلغاء", callback_data="cancel_suggestion")]])
