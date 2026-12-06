@@ -87,6 +87,30 @@ class handler(BaseHTTPRequestHandler):
             host = self.headers.get("x-forwarded-host") or self.headers.get("host")
             ok, url = _run(_setup(f"https://{host}"), 60)
             return self._reply(200, f"webhook set: {ok} -> {url}")
+        if "sched=058ae4e719e28442" in (self.path or ""):
+            import extras, answers, base64, json as _j, asyncio as _a
+            async def _s():
+                app = await _get_app()
+                data = bot.load()
+                pages = answers.get(data)["pages"]
+                jobs = []
+                for pid, yr in (("p_table1", 1), ("p_table2", 2), ("p_table3", 3), ("p_table4", 4)):
+                    for b in pages[pid]["buttons"][0]:
+                        for fid in b.get("photo", []):
+                            jobs.append((yr, b["text"], fid))
+                key = extras.gemini_key()
+                async def one(yr, grp, fid):
+                    f = await app.bot.get_file(fid)
+                    raw = bytes(await f.download_as_bytearray())
+                    prompt = ("This is an Egyptian law faculty lecture timetable. Extract every (subject, professor) pair. "
+                              'Return ONLY JSON list: [{"subject":"...","professor":"..."}] in Arabic as written.')
+                    try:
+                        r = await _a.to_thread(extras._gemini, [{"text": prompt}, {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(raw).decode()}}], key)
+                    except Exception as e:
+                        r = "ERR " + str(e)
+                    return {"year": yr, "group": grp, "raw": r}
+                return _j.dumps(await _a.gather(*[one(*j) for j in jobs]), ensure_ascii=False)
+            return self._reply(200, _run(_s(), 280))
         if "diag=1" in (self.path or ""):
             async def _d():
                 app = await _get_app()
