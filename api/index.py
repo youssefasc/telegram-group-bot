@@ -101,8 +101,7 @@ class handler(BaseHTTPRequestHandler):
                         m = await app.bot.send_photo(bot.ADMIN_ID, u, caption=f"🗂️ حفظ جدول امتحانات ({key})")
                         ids.append(m.photo[-1].file_id)
                     out[key] = ids
-                a["pages"]["p_exams"] = {"text": "📝 جداول الامتحانات
-اختار الجدول 👇", "buttons": [
+                a["pages"]["p_exams"] = {"text": "📝 جداول الامتحانات\nاختار الجدول 👇", "buttons": [
                     [{"text": "📝 امتحانات الترم الأول 2026-2027", "photo": out["t1"]}],
                     [{"text": "🔁 امتحانات الدور التاني (التخلفات)", "photo": out["t2"]}],
                     [{"text": "حذف هذه الرسالة ❌", "delete": True}]]}
