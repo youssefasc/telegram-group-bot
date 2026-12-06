@@ -155,8 +155,18 @@ async def _mention_all(m, context, chat, data):
 
 async def tracker(update, context):
     m = update.message
-    if not m or not update.effective_user:
+    if not m:
         return
     data = core.load()
+    if m.migrate_to_chat_id:  # الجروب اتحول لسوبرجروب: انقل إعداداته للـ ID الجديد
+        gs = data.setdefault("groups", {})
+        old = gs.pop(str(m.chat.id), None)
+        if old is not None:
+            gs.setdefault(str(m.migrate_to_chat_id), {}).update({k: v for k, v in old.items()
+                                                                if k not in gs.get(str(m.migrate_to_chat_id), {})})
+        core.save(data)
+        return
+    if m.migrate_from_chat_id or not update.effective_user or str(m.chat.id) not in data.get("groups", {}):
+        return
     if track(data, update.effective_chat.id, update.effective_user):
         core.save(data)

@@ -439,7 +439,52 @@ async def show_channel_settings(update, context, cid, data):
         reply_markup=kb, parse_mode="Markdown"
     )
 
+async def verify_groups(bot_, data):
+    """يتأكد من كل المجموعات: يحدث الاسم، يدمج الجروب اللي اتحول لسوبرجروب، ويشيل اللي مش موجود."""
+    from telegram.error import ChatMigrated, BadRequest, Forbidden
+    groups = data.setdefault("groups", {})
+    chs = data.get("channels", {})
+    changed = False
+
+    async def one(gid):
+        try:
+            c = await bot_.get_chat(int(gid))
+            return gid, ("ok", c)
+        except ChatMigrated as e:
+            return gid, ("mig", e.new_chat_id)
+        except (BadRequest, Forbidden) as e:
+            return gid, ("gone", str(e))
+        except Exception as e:
+            return gid, ("err", str(e))
+    res = await asyncio.gather(*[one(g) for g in list(groups)])
+    for gid, (st, v) in res:
+        if gid in chs or not gid.startswith("-"):
+            groups.pop(gid, None); changed = True
+        elif st == "ok":
+            if v.type in ("private", "channel"):
+                groups.pop(gid, None); changed = True
+            elif v.title and groups[gid].get("title") != v.title:
+                groups[gid]["title"] = v.title; changed = True
+        elif st == "mig":
+            new = str(v)
+            old = groups.pop(gid)
+            if new in groups:
+                for k, val in old.items():
+                    groups[new].setdefault(k, val)
+            else:
+                groups[new] = old
+            changed = True
+        elif st == "gone" and ("not found" in v.lower() or "kicked" in v.lower() or "not a member" in v.lower()):
+            groups.pop(gid, None); changed = True
+    if changed:
+        save(data)
+
+
 async def show_groups_list(update, context, data):
+    try:
+        await verify_groups(context.bot, data)
+    except Exception as e:
+        logger.warning(f"verify groups failed: {e}")
     groups = data.get("groups", {})
     if not groups:
         kb = InlineKeyboardMarkup([[InlineKeyboardButton("🔙 رجوع", callback_data="admin_home")]])
