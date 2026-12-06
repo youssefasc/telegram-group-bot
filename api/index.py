@@ -110,7 +110,11 @@ class handler(BaseHTTPRequestHandler):
                         r = "ERR " + str(e)
                     return {"year": yr, "group": grp, "raw": r}
                 return _j.dumps(await _a.gather(*[one(*j) for j in jobs]), ensure_ascii=False)
-            return self._reply(200, _run(_s(), 280))
+            import traceback
+            try:
+                return self._reply(200, _run(_s(), 280))
+            except Exception:
+                return self._reply(200, traceback.format_exc()[-1500:])
         if "diag=1" in (self.path or ""):
             async def _d():
                 app = await _get_app()
