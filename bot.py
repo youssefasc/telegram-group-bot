@@ -617,7 +617,7 @@ async def show_group_settings(update, context, gid, data):
         [InlineKeyboardButton("🤬 حظر الكلمات", callback_data=f"gs_words_{gid}")],
         [InlineKeyboardButton("👥 الاستثناءات", callback_data=f"gs_exceptions_{gid}")],
         [InlineKeyboardButton("🔐 أقفال الوسائط (صور، فيديو، ملصقات...)", callback_data=f"gx_locks:{gid}")],
-        [InlineKeyboardButton("📋 نسخ الإعدادات من مجموعة", callback_data=f"gcopy_settings_{gid}")],
+        [InlineKeyboardButton("📤 انسخ إعدادات الجروب ده لجروب تاني", callback_data=f"gcpsel_{gid}")],
         [InlineKeyboardButton("🚪 إخراج البوت من المجموعة", callback_data=f"gleave_group_{gid}")],
         [InlineKeyboardButton("🔙 رجوع للمجموعات", callback_data="admin_groups")],
     ])
@@ -1052,6 +1052,31 @@ async def _handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         gid = cb[9:]
         await show_words_settings(update, context, gid, data)
 
+    elif cb.startswith("gcpsel_"):
+        src = cb[7:]
+        groups = data.get("groups", {})
+        st = groups.get(src, {}).get("title", src)
+        rows = [[InlineKeyboardButton(f"➡️ {g.get('title', k)}", callback_data=f"gcpok_{src}_to_{k}")]
+                for k, g in groups.items() if k != src]
+        if len(rows) > 1:
+            rows.append([InlineKeyboardButton("➡️ كل المجموعات التانية", callback_data=f"gcpok_{src}_to_all")])
+        rows.append([InlineKeyboardButton("🔙 رجوع", callback_data=f"group_{src}")])
+        await safe_edit(update.callback_query,
+            f"📤 *نسخ الإعدادات*\n\nهتنسخ إعدادات: *{st}*\nاختار الجروب اللي هياخد الإعدادات دي 👇\n\n"
+            "⚠️ إعدادات الجروب اللي هتختاره هتتغير، والجروب ده مش هيتغير.",
+            reply_markup=InlineKeyboardMarkup(rows), parse_mode="Markdown")
+
+    elif cb.startswith("gcpok_"):
+        src, dst = cb[6:].split("_to_")
+        groups = data.get("groups", {})
+        st = groups.get(src, {}).get("title", src)
+        dt = "كل المجموعات التانية" if dst == "all" else groups.get(dst, {}).get("title", dst)
+        await safe_edit(update.callback_query,
+            f"⚠️ *تأكيد النسخ*\n\nمن: *{st}*\nإلى: *{dt}*\n\nإعدادات «{dt}» الحالية هتتشال وتتبدل بإعدادات «{st}». متأكد؟",
+            reply_markup=InlineKeyboardMarkup([
+                [InlineKeyboardButton("✅ أيوه انسخ", callback_data=f"gcopy_from_{src}_to_{dst}")],
+                [InlineKeyboardButton("❌ لا", callback_data=f"group_{src}")]]), parse_mode="Markdown")
+
     elif cb.startswith("gcopy_settings_"):
         # نسخ الإعدادات لمجموعة من مجموعة أخرى
         target_gid = cb[15:]
@@ -1081,7 +1106,8 @@ async def _handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
         from_gid, to_gid = parts[0], parts[1]
         src = data.get("groups", {}).get(from_gid)
-        dst = data.get("groups", {}).get(to_gid)
+        targets = [k for k in data.get("groups", {}) if k != from_gid] if to_gid == "all" else [to_gid]
+        dst = data.get("groups", {}).get(targets[0]) if targets else None
         if not src or not dst:
             await query.answer("مجموعة مش موجودة!", show_alert=True)
             return
@@ -1096,16 +1122,20 @@ async def _handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "exceptions_users", "exceptions_links", "locks",
         ]
         import copy as _copy
-        for key in keys_to_copy + ["welcome_year_buttons"]:
-            if key in src:
-                dst[key] = _copy.deepcopy(src[key])
+        for t in targets:
+            d_ = data["groups"].get(t)
+            if d_ is None:
+                continue
+            for key in keys_to_copy + ["welcome_year_buttons"]:
+                if key in src:
+                    d_[key] = _copy.deepcopy(src[key])
         save(data)
         src_title = src.get("title", from_gid)
-        dst_title = dst.get("title", to_gid)
+        dst_title = "كل المجموعات التانية" if to_gid == "all" else dst.get("title", to_gid)
         await safe_edit(update.callback_query,
             f"✅ *تم نسخ الإعدادات*\n\nمن: {src_title}\nإلى: {dst_title}\n\n"
             "اتنسخ: الترحيب، المغادرة، حظر الروابط واليوزر والفورورد والكلمات، الاستثناءات، والأقفال.",
-            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⚙️ إعدادات المجموعة", callback_data=f"group_{to_gid}")],
+            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⚙️ إعدادات المجموعة", callback_data=f"group_{from_gid}")],
                                                [InlineKeyboardButton("🔙 المجموعات", callback_data="admin_groups")]]),
             parse_mode="Markdown")
 
