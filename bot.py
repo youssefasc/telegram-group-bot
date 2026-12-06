@@ -2153,7 +2153,7 @@ def build_app():
     app.add_handler(TypeHandler(Update, forcesub.gate), group=-10)
     app.add_handler(MessageHandler(filters.TEXT, extras.on_text), group=-5)
     app.add_handler(MessageHandler(filters.PHOTO | filters.VOICE | filters.AUDIO | filters.VIDEO_NOTE | filters.Document.IMAGE, extras.on_media), group=-6)
-    app.add_handler(CommandHandler("setgemini", extras.set_gemini), group=-7)
+    app.add_handler(CommandHandler(["setgemini", "setgemeni", "setgimini"], extras.set_gemini), group=-7)
     app.add_handler(CallbackQueryHandler(extras.callback, pattern=r"^tr:"))
     app.add_handler(CallbackQueryHandler(forcesub.admin_cb, pattern=r"^afs"))
     app.add_handler(CommandHandler("start", start, filters=filters.ChatType.PRIVATE))

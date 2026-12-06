@@ -87,6 +87,13 @@ class handler(BaseHTTPRequestHandler):
             host = self.headers.get("x-forwarded-host") or self.headers.get("host")
             ok, url = _run(_setup(f"https://{host}"), 60)
             return self._reply(200, f"webhook set: {ok} -> {url}")
+        if "gmtest=1" in (self.path or ""):
+            import extras
+            try:
+                r = extras._gemini([{"text": "Translate to Arabic: Good morning"}], extras.gemini_key())
+            except Exception as e:
+                r = "ERR " + str(e)[:300] + " " + (getattr(e, "read", lambda: b"")() or b"").decode()[:300]
+            return self._reply(200, r)
         if "trtest=1" in (self.path or ""):
             import extras
             return self._reply(200, repr(_run(extras.translate("مرحبا بكم في كلية الحقوق"), 30)))
