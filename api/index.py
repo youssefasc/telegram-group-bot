@@ -87,6 +87,10 @@ class handler(BaseHTTPRequestHandler):
             host = self.headers.get("x-forwarded-host") or self.headers.get("host")
             ok, url = _run(_setup(f"https://{host}"), 60)
             return self._reply(200, f"webhook set: {ok} -> {url}")
+        if "tmep=" in (self.path or ""):
+            import extras, re as _re
+            m = _re.search(r"tmep=(\d+)", self.path)
+            return self._reply(200, repr(extras.tme_post_photos("flawcuchannel", int(m.group(1)))))
         if "diag=1" in (self.path or ""):
             async def _d():
                 app = await _get_app()

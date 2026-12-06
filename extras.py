@@ -360,3 +360,18 @@ async def set_gemini(update, context):
         pass
     await update.effective_chat.send_message("✅ اتحفظ مفتاح Gemini" if k else "🗑️ اتشال المفتاح")
     raise ApplicationHandlerStop
+
+
+# ==================== صور بوست قناة عامة ====================
+def tme_post_photos(channel, post_id):
+    """يرجع روابط صور البوست (والألبوم بتاعه) من صفحة t.me/s العامة."""
+    req = urllib.request.Request(f"https://t.me/s/{channel}/{post_id}", headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        h = r.read().decode("utf-8", "ignore")
+    blocks = re.split(r'(?=<div class="tgme_widget_message_wrap)', h)
+    for b in blocks:
+        if f'data-post="{channel}/{post_id}"' in b:
+            urls = re.findall(r"tgme_widget_message_photo_wrap[^>]*background-image:url\('([^']+)'\)", b)
+            txt = re.search(r'tgme_widget_message_text[^>]*>(.*?)</div>', b, re.S)
+            return urls, re.sub(r"<[^>]+>", " ", txt.group(1)).strip()[:300] if txt else ""
+    return [], ""
