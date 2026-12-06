@@ -2165,6 +2165,9 @@ def build_app():
     app.add_handler(CallbackQueryHandler(groupx.callback, pattern=r"^gx_"))
     app.add_handler(MessageHandler(filters.ChatType.GROUPS & filters.TEXT & ~filters.COMMAND, groupx.commands), group=2)
     app.add_handler(MessageHandler(filters.ChatType.GROUPS, groupx.enforce), group=3)
+    import gcmds
+    app.add_handler(MessageHandler(filters.ChatType.GROUPS & filters.TEXT & filters.Regex(gcmds.CMD_RE), gcmds.on_group_text), group=-4)
+    app.add_handler(MessageHandler(filters.ChatType.GROUPS, gcmds.tracker), group=6)
     app.add_handler(MessageHandler(filters.ChatType.GROUPS & filters.UpdateType.EDITED_MESSAGE, groupx.on_edit), group=4)
     # الردود الذكية: في الخاص قبل أي حاجة، وفي الجروبات بعد الحماية
     app.add_handler(MessageHandler(filters.ChatType.PRIVATE & filters.TEXT & ~filters.COMMAND, answers.on_message), group=-1)
