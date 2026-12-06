@@ -260,6 +260,8 @@ async def on_message(update, context):
     if not tr:
         return
     page = a["pages"].get(tr["page"])
+    if tr["page"] == "p_books" and not _lib_on():  # المكتبة مقفولة → متردش بيها
+        return
     if not page:
         return
     try:
