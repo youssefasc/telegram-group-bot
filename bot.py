@@ -1494,6 +1494,24 @@ async def handle_private_message(update: Update, context: ContextTypes.DEFAULT_T
     data = load()
     waiting = context.user_data.get("waiting", "")
 
+    # ===== مراجعة الكتب: #src لينك ← بعده ملف ← كارت مراجعة =====
+    if is_admin(user.id, data) and not waiting:
+        import libreview
+        if text.startswith("#src") and libreview.on_src_text(data, text):
+            save(data)
+            return
+        if msg.document and (data.get("lib_review") or {}).get("last_src"):
+            rid = libreview.on_file(data, msg)
+            if rid:
+                save(data)
+                t, kb = libreview.card(data, rid)
+                await msg.reply_text(t, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+                return
+    if is_admin(user.id, data) and waiting.startswith("lrv_subj:"):
+        import libreview
+        await libreview.handle_input(update, context, data, waiting)
+        return
+
     # ===== استيراد ملفات المكتبة بالتحويل (الأدمن يحوّل رسالة الكتاب من القناة للبوت) =====
     if is_admin(user.id, data) and not waiting and getattr(msg, "forward_origin", None):
         import library
@@ -2333,6 +2351,8 @@ def build_app():
     app.add_handler(CommandHandler("admin", admin_command, filters=filters.ChatType.PRIVATE))
     app.add_handler(CommandHandler("books", lambda u, c: library_cmd(u, c), filters=filters.ChatType.PRIVATE))
     app.add_handler(CallbackQueryHandler(library.callback, pattern=r"^(lib:|alib)"))
+    import libreview
+    app.add_handler(CallbackQueryHandler(libreview.callback, pattern=r"^lrv:"))
     import answers, groupx
     app.add_handler(CallbackQueryHandler(answers.callback, pattern=r"^(ans|aans)"))
     app.add_handler(CallbackQueryHandler(groupx.callback, pattern=r"^gx_"))
