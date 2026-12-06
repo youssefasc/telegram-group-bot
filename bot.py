@@ -1800,7 +1800,7 @@ async def handle_member_update(update: Update, context: ContextTypes.DEFAULT_TYP
     if not result:
         return
     chat = result.chat
-    if chat.type == "channel":  # القنوات ليها قسم لوحدها، متتسجلش كمجموعات
+    if chat.type in ("channel", "private"):  # القنوات والخاص مش مجموعات
         return
     data = load()
     gid = str(chat.id)
@@ -2024,6 +2024,8 @@ async def my_chat_member(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not result:
         return
     chat = result.chat
+    if chat.type == "private":  # المستخدم قفل/فتح البوت — مش مجموعة
+        return
     new_status = result.new_chat_member.status
     data = load()
 
