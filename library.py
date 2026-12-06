@@ -125,7 +125,7 @@ def file_label(f, i):
 def user_view(lib, nid):
     node = lib["nodes"][nid]
     rows = [[B(lib["nodes"][c]["title"], callback_data=f"lib:{c}")]
-            for c in node["children"] if c in lib["nodes"]]
+            for c in node["children"] if c in lib["nodes"] and count_files(lib, c) > 0]  # الأقسام الفاضية متظهرش للطالب
     par = parent_of(lib, nid)
     if par:
         rows.append([B("🔙 رجوع", callback_data=f"lib:{par}")])
