@@ -17,6 +17,9 @@ def _styled_to_dict(self, recursive=True):
         return d
     t = self.text or ""
     cb = self.callback_data if isinstance(self.callback_data, str) else ""
+    if "كلية الحقوق جامعة القاهرة" in t or "قناة الكلية الرسمية" in t:  # القناة الرئيسية دايماً أزرق
+        d["style"] = "primary"
+        return d
     if any(x in t for x in ("❌", "🗑", "حذف", "إلغاء", "الغاء", "لا أريد")) or cb in ("ansdel",) or "del" in cb.split(":")[0][-6:]:
         d["style"] = "danger"
     elif any(x in t for x in ("🔙", "رجوع", "🏠", "القائمة الرئيسية")):
