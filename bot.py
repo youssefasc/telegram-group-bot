@@ -1501,11 +1501,16 @@ async def handle_private_message(update: Update, context: ContextTypes.DEFAULT_T
             save(data)
             return
         if msg.document and (data.get("lib_review") or {}).get("last_src"):
+            busy = libreview.open_card(data)
             rid = libreview.on_file(data, msg)
             if rid:
                 save(data)
-                t, kb = libreview.card(data, rid)
-                await msg.reply_text(t, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+                try:
+                    await msg.delete()
+                except Exception:
+                    pass
+                if not busy:
+                    await libreview.show_next(context, msg.chat_id, data)
                 return
     if is_admin(user.id, data) and waiting.startswith("lrv_subj:"):
         import libreview

@@ -82,8 +82,33 @@ def on_file(data, msg):
     R["next"] += 1
     R["items"][rid] = {"file_id": msg.document.file_id, "name": msg.document.file_name or "كتاب.pdf",
                        "size": msg.document.file_size or 0, "src": src["url"], "year": src["year"] or YEARS[0],
-                       "groups": [], "subject": None, "state": "new"}
+                       "groups": [], "subject": None, "state": "new", "shown": False}
     return rid
+
+
+def open_card(data):
+    return any(i.get("state") == "new" and i.get("shown", True) for i in q(data)["items"].values())
+
+
+def next_waiting(data):
+    for k, i in sorted(q(data)["items"].items(), key=lambda x: int(x[0])):
+        if i.get("state") == "new" and not i.get("shown", True):
+            return k
+    return None
+
+
+async def show_next(context, chat_id, data):
+    rid = next_waiting(data)
+    if not rid:
+        left = sum(1 for i in q(data)["items"].values() if i.get("state") == "new")
+        if not left:
+            await context.bot.send_message(chat_id, "🎉 خلصت كل الكتب اللي في المراجعة")
+        return
+    it = q(data)["items"][rid]
+    it["shown"] = True
+    core.save(data)
+    t, kb = card(data, rid)
+    await context.bot.send_document(chat_id, it["file_id"], caption=t[:1024], parse_mode="HTML", reply_markup=kb)
 
 
 # ---------- الكارت ----------
@@ -137,18 +162,19 @@ async def callback(update, context):
         rows.append([B("➕ مادة جديدة", callback_data=f"lrv:sn:{rid}")])
         rows.append([B("🔙 رجوع", callback_data=f"lrv:v:{rid}")])
         await qq.answer()
-        await qq.edit_message_text(f"📖 اختار المادة لـ:\n{it['name']}", reply_markup=KB(rows))
+        await qq.edit_message_reply_markup(KB(rows))
         return
     elif act == "s":
         it["subject"] = subjects(lib, it["year"])[int(parts[3])]
     elif act == "sn":
         context.user_data["waiting"] = f"lrv_subj:{rid}"
         await qq.answer()
-        await qq.edit_message_text("✍️ اكتب اسم المادة الجديدة:", reply_markup=KB([[B("❌ إلغاء", callback_data=f"lrv:v:{rid}")]]))
+        await qq.edit_message_reply_markup(KB([[B("❌ إلغاء", callback_data=f"lrv:v:{rid}")]]))
+        await qq.message.reply_text("✍️ اكتب اسم المادة الجديدة:")
         return
     elif act == "yl":
         await qq.answer()
-        await qq.edit_message_text("🎓 اختار الفرقة:", reply_markup=KB(
+        await qq.edit_message_reply_markup(KB(
             [[B(y, callback_data=f"lrv:y:{rid}:{i}")] for i, y in enumerate(YEARS)] + [[B("🔙 رجوع", callback_data=f"lrv:v:{rid}")]]))
         return
     elif act == "y":
@@ -173,10 +199,9 @@ async def callback(update, context):
         await qq.answer("🗑️ اتحذف")
         try:
             await qq.message.delete()
-            if qq.message.reply_to_message:
-                await qq.message.reply_to_message.delete()
         except Exception:
             pass
+        await show_next(context, qq.message.chat_id, data)
         return
     elif act == "sk":
         it["state"] = "skip"
@@ -186,9 +211,21 @@ async def callback(update, context):
                 n["files"] = [f for f in n.get("files", []) if f.get("file_id") != it["file_id"]]
         it["state"] = "new"
     core.save(data)
+    await _render(qq, data, rid)
+    if act in ("ok", "sk"):
+        await show_next(context, qq.message.chat_id, data)
+
+
+async def _render(qq, data, rid):
     t, kb = card(data, rid)
     await qq.answer()
-    await qq.edit_message_text(t, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+    try:
+        if qq.message.document:
+            await qq.edit_message_caption(t[:1024], reply_markup=kb, parse_mode="HTML")
+        else:
+            await qq.edit_message_text(t, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+    except Exception:
+        pass
 
 
 async def handle_input(update, context, data, waiting):
