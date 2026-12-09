@@ -82,7 +82,36 @@ class handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(text.encode("utf-8"))
 
+    def _send(self, code, body, ctype, cache=None):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        if cache:
+            self.send_header("Cache-Control", cache)
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
+        path = self.path or ""
+        if "app=1" in path:
+            root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            with open(os.path.join(root, "app.html"), "rb") as f:
+                return self._send(200, f.read(), "text/html; charset=utf-8", "no-cache")
+        if "img=" in path:
+            import webapp, urllib.parse as up
+            fid = up.parse_qs(up.urlparse(path).query).get("img", [""])[0]
+            try:
+                async def _i():
+                    return await webapp.image(await _get_app(), fid)
+                return self._send(200, _run(_i(), 30), "image/jpeg", "public, max-age=86400")
+            except Exception:
+                return self._reply(404, "no")
+        if "menu=" in path and (bot.load().get("ren_key") or "~") in path:
+            import webapp
+            host = self.headers.get("x-forwarded-host") or self.headers.get("host")
+            async def _m():
+                await webapp.setup_menu(await _get_app(), f"https://{host}")
+            _run(_m(), 30)
+            return self._reply(200, "menu set")
         if bot.STORE_SECRET and "setup=" + bot.STORE_SECRET in (self.path or ""):
             host = self.headers.get("x-forwarded-host") or self.headers.get("host")
             ok, url = _run(_setup(f"https://{host}"), 60)
@@ -104,6 +133,20 @@ class handler(BaseHTTPRequestHandler):
         self._reply(200, "bot is running")
 
     def do_POST(self):
+        if "wa=1" in (self.path or ""):
+            import webapp
+            length = int(self.headers.get("content-length") or 0)
+            body = json.loads(self.rfile.read(length) or b"{}")
+            try:
+                async def _w():
+                    res = await webapp.handle(await _get_app(), body)
+                    bot.flush()
+                    return res
+                res = _run(_w(), 280)
+            except Exception as e:
+                bot.logger.exception(f"webapp failed: {e}")
+                res = {"error": "server"}
+            return self._send(200, json.dumps(res, ensure_ascii=False).encode(), "application/json; charset=utf-8")
         if self.headers.get("X-Telegram-Bot-Api-Secret-Token") != HOOK_SECRET:
             return self._reply(403, "forbidden")
         length = int(self.headers.get("content-length") or 0)

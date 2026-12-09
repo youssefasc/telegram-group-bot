@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>كلية الحقوق جامعة القاهرة</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-bg-color,#fff);--bg2:var(--tg-theme-secondary-bg-color,#f2f3f5);--tx:var(--tg-theme-text-color,#111);
+--hint:var(--tg-theme-hint-color,#888);--acc:var(--tg-theme-button-color,#2b7de9);--acctx:var(--tg-theme-button-text-color,#fff);
+--link:var(--tg-theme-link-color,#2b7de9);--danger:#e5484d;--ok:#2fa84f;--r:14px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"Segoe UI",Tahoma,sans-serif;background:var(--bg2);color:var(--tx);font-size:15px;padding-bottom:78px}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 16px;display:flex;align-items:center;gap:10px;border-bottom:1px solid rgba(128,128,128,.15)}
+header h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.back{border:0;background:var(--bg2);color:var(--tx);border-radius:10px;padding:6px 12px;font-size:15px}
+main{padding:12px}
+.card{background:var(--bg);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.txt{white-space:pre-wrap;line-height:1.7}
+.grid{display:flex;flex-direction:column;gap:8px}
+.row{display:flex;gap:8px}
+.btn{flex:1;border:0;border-radius:12px;padding:13px 10px;font-size:15px;font-weight:600;background:var(--acc);color:var(--acctx);cursor:pointer;text-align:center;line-height:1.35}
+.btn.g{background:var(--ok);color:#fff}.btn.d{background:var(--danger);color:#fff}.btn.s{background:var(--bg2);color:var(--tx)}
+.btn.sm{padding:8px 10px;font-size:13px;flex:0 0 auto}
+.list .it{display:flex;align-items:center;gap:10px;padding:13px 4px;border-bottom:1px solid rgba(128,128,128,.12);cursor:pointer}
+.list .it:last-child{border:0}.it .ic{font-size:22px}.it .nm{flex:1}.it .ct{color:var(--hint);font-size:13px}
+input,textarea,select{width:100%;border:1px solid rgba(128,128,128,.3);background:var(--bg2);color:var(--tx);border-radius:12px;padding:11px;font-size:15px;font-family:inherit}
+textarea{min-height:110px;resize:vertical}
+label{display:block;margin:8px 0 6px;color:var(--hint);font-size:13px}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--bg);display:flex;border-top:1px solid rgba(128,128,128,.15);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;color:var(--hint);padding:8px 0 10px;font-size:11px;font-family:inherit}
+nav button b{display:block;font-size:21px;margin-bottom:2px}nav button.on{color:var(--acc)}
+.toast{position:fixed;bottom:92px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.85);color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;z-index:20;display:none;max-width:90%;text-align:center}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stat{background:var(--bg2);border-radius:12px;padding:12px;text-align:center}
+.stat b{display:block;font-size:22px}.stat span{color:var(--hint);font-size:12px}
+.tg{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid rgba(128,128,128,.12)}
+.sw{width:50px;height:30px;border-radius:15px;background:#ccc;position:relative;border:0;flex:0 0 auto}
+.sw:after{content:"";position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s}
+.sw.on{background:var(--ok)}.sw.on:after{right:23px}
+h3{margin:0 0 10px;font-size:16px}
+.ph img{width:100%;border-radius:10px;margin-bottom:8px;display:block}
+.center{text-align:center;padding:40px 16px}.muted{color:var(--hint);font-size:13px}
+.ed{font-size:12px;color:var(--link);margin-top:6px;cursor:pointer}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--bg2);border-radius:20px;padding:6px 12px;margin:3px;font-size:13px}
+.chip i{color:var(--danger);font-style:normal;cursor:pointer}
+.sp{width:34px;height:34px;border:3px solid var(--bg2);border-top-color:var(--acc);border-radius:50%;animation:s 1s linear infinite;margin:60px auto}
+@keyframes s{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header><button class="back" id="bk" style="display:none" onclick="goBack()">→</button><h1 id="ttl">كلية الحقوق جامعة القاهرة</h1></header>
+<main id="m"><div class="sp"></div></main>
+<nav id="nav" style="display:none"></nav>
+<div class="toast" id="toast"></div>
+<script>
+const W = window.Telegram.WebApp; W.ready(); W.expand();
+const API = location.pathname + "?wa=1";
+let S = {}, tab = "home", stack = [], edit = false, libQ = "";
+const $ = id => document.getElementById(id);
+const J = x => esc(JSON.stringify(x));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function call(a, extra = {}) {
+  const r = await fetch(API, {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(Object.assign({init: W.initData, a}, extra))});
+  const j = await r.json();
+  if (j.error === "gate") { load(); throw "gate"; }
+  if (j.error) { toast(j.error === "auth" ? "افتح التطبيق من جوه البوت" : "حصلت مشكلة، جرب تاني"); throw j.error; }
+  return j;
+}
+function toast(t) { const e = $("toast"); e.textContent = t; e.style.display = "block"; clearTimeout(e._t); e._t = setTimeout(() => e.style.display = "none", 2600); }
+function hap() { try { W.HapticFeedback.impactOccurred("light"); } catch (e) {} }
+function openUrl(u) { hap(); if (/^https?:\/\/t\.me\//.test(u)) W.openTelegramLink(u); else W.openLink(u); }
+
+async function load() {
+  $("m").innerHTML = '<div class="sp"></div>';
+  if (!W.initData) { $("m").innerHTML = '<div class="center">افتح التطبيق من جوه بوت الكلية في تيليجرام 🙏</div>'; return; }
+  try { S = await call("init"); } catch (e) { return; }
+  if (S.gate) return gate();
+  buildNav(); render();
+}
+
+function gate() {
+  $("nav").style.display = "none"; $("bk").style.display = "none"; $("ttl").textContent = "اشترك الأول 🔒";
+  const g = S.gate;
+  let h = `<div class="card"><div class="txt">${esc(g.text)}</div></div><div class="card grid">`;
+  if (g.folder) h += `<button class="btn" onclick="openUrl('${esc(g.folder)}')">📥 اشترك في كل القنوات بضغطة واحدة</button>`;
+  else g.miss.forEach(u => h += `<button class="btn" onclick="openUrl('https://t.me/${esc(u)}')">📢 @${esc(u)}</button>`);
+  h += `<button class="btn g" onclick="load()">✅ اشتركت</button></div>`;
+  $("m").innerHTML = h;
+}
+
+function buildNav() {
+  const tabs = [["home","🏠","الرئيسية"],["lib","📚","المكتبة"]];
+  if (S.tr) tabs.push(["tr","🌐","الترجمة"]);
+  tabs.push(["msg","💬","تواصل"]);
+  if (S.admin) tabs.push(["adm","⚙️","الإدارة"]);
+  if (!S.lib.on) tabs.splice(1, 1);
+  $("nav").innerHTML = tabs.map(t => `<button id="t_${t[0]}" onclick="setTab('${t[0]}')"><b>${t[1]}</b>${t[2]}</button>`).join("");
+  $("nav").style.display = "flex";
+}
+function setTab(t) { hap(); tab = t; stack = []; render(); scrollTo(0, 0); }
+function go(v) { stack.push(v); render(); scrollTo(0, 0); }
+function goBack() { stack.pop(); render(); }
+W.BackButton.onClick(goBack);
+
+function render() {
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.id === "t_" + tab));
+  const top = stack[stack.length - 1];
+  $("bk").style.display = stack.length ? "" : "none";
+  stack.length ? W.BackButton.show() : W.BackButton.hide();
+  if (tab === "home") return top ? (top.k === "photo" ? photoView(top) : pageView(top.p)) : pageView("p_words");
+  if (tab === "lib") return libView(top ? top.n : "root");
+  if (tab === "tr") return trView();
+  if (tab === "msg") return msgView();
+  if (tab === "adm") return top ? top.f() : admView();
+}
+
+// ============ الرئيسية: صفحات دليل الطالب ============
+function pageView(pid) {
+  const p = S.pages[pid]; if (!p) return;
+  $("ttl").textContent = pid === "p_words" ? "كلية الحقوق جامعة القاهرة" : (p.text.split("\n")[0].slice(0, 40) || "الدليل");
+  let h = "";
+  if (pid === "p_words") h += `<div class="card"><h3>أهلاً ${esc(S.user.name)} 👋</h3><div class="muted">كل اللي محتاجه في الكلية في مكان واحد</div></div>`;
+  if (p.text) h += `<div class="card"><div class="txt">${esc(p.text)}</div>${edit ? `<div class="ed" onclick="edText('${pid}')">✏️ تعديل النص</div>` : ""}</div>`;
+  h += `<div class="card grid">`;
+  p.rows.forEach(row => {
+    h += `<div class="row">`;
+    row.forEach(b => {
+      const cls = b.s === "success" ? "g" : b.s === "danger" ? "d" : "";
+      h += `<div style="flex:1;display:flex;flex-direction:column"><button class="btn ${cls}" onclick='tap(${J(pid)},${J(b)})'>${esc(b.t)}</button>
+        ${edit ? `<div class="ed" onclick='edBtn(${J(pid)},${J(b)})'>✏️ تعديل</div>` : ""}</div>`;
+    });
+    h += `</div>`;
+  });
+  if (edit) h += `<button class="btn s" onclick="addBtn('${pid}')">➕ زرار لينك جديد</button>`;
+  h += `</div>`;
+  if (S.admin) h += `<button class="btn s" style="width:100%" onclick="edit=!edit;render()">${edit ? "✅ خلصت التعديل" : "✏️ تعديل الصفحة"}</button>`;
+  $("m").innerHTML = h;
+}
+function tap(pid, b) {
+  hap();
+  if (b.k === "page") return go({p: b.p});
+  if (b.k === "url") return openUrl(b.u);
+  if (b.k === "lib") return setTab("lib");
+  if (b.k === "photo") return go({k: "photo", pid, b});
+  if (b.k === "file") return sendPF(pid, b);
+}
+async function sendPF(pid, b) { toast("⏳ جاري الإرسال..."); await call("pfile", {p: pid, r: b.r, c: b.c}); toast("✅ اتبعت في الشات مع البوت"); }
+function photoView(v) {
+  $("ttl").textContent = v.b.t;
+  let h = `<div class="card ph">`;
+  v.b.ph.forEach(f => h += f.startsWith("http") ? `<img src="${esc(f)}" loading="lazy">` : `<img src="${location.pathname}?img=${encodeURIComponent(f)}" loading="lazy">`);
+  h += `</div><button class="btn" style="width:100%" onclick='sendPF(${J(v.pid)},${J(v.b)})'>📩 ابعتهولي في الشات</button>`;
+  $("m").innerHTML = h;
+}
+async function edText(pid) {
+  const t = prompt("النص الجديد:", S.pages[pid].text); if (t === null) return;
+  S.pages = (await call("page", {p: pid, op: "text", text: t})).pages; render(); toast("✅ اتحفظ");
+}
+async function edBtn(pid, b) {
+  const t = prompt("اسم الزرار (امسحه كله عشان تحذف الزرار):", b.t); if (t === null) return;
+  if (!t.trim()) { if (!confirm("تحذف الزرار؟")) return; S.pages = (await call("page", {p: pid, op: "bdel", r: b.r, c: b.c})).pages; return render(); }
+  let u = null; if (b.k === "url") { u = prompt("اللينك:", b.u); if (u === null) return; }
+  S.pages = (await call("page", {p: pid, op: "btn", r: b.r, c: b.c, text: t, url: u})).pages; render(); toast("✅ اتحفظ");
+}
+async function addBtn(pid) {
+  const t = prompt("اسم الزرار:"); if (!t) return; const u = prompt("اللينك:"); if (!u) return;
+  S.pages = (await call("page", {p: pid, op: "badd", text: t, url: u})).pages; render();
+}
+
+// ============ المكتبة ============
+function libView(nid) {
+  const N = S.lib.nodes, n = N[nid];
+  $("ttl").textContent = n.t;
+  let h = `<div class="card"><input placeholder="🔍 دور على كتاب أو مادة..." value="${esc(libQ)}" oninput="libQ=this.value;libSearch()"></div><div id="lr">`;
+  h += libList(nid) + `</div>`;
+  $("m").innerHTML = h;
+  if (libQ) libSearch();
+}
+function libList(nid) {
+  const N = S.lib.nodes, n = N[nid];
+  let h = `<div class="card list">`;
+  const kids = n.ch.filter(c => N[c] && (N[c].n > 0 || edit));
+  kids.forEach(c => h += `<div class="it" onclick="go({n:'${c}'})"><span class="ic">📁</span><span class="nm">${esc(N[c].t)}</span><span class="ct">${N[c].n} ملف</span>
+    ${edit ? `<button class="btn s sm" onclick="event.stopPropagation();libOp('ren','${c}')">✏️</button><button class="btn d sm" onclick="event.stopPropagation();libOp('del','${c}')">🗑</button>` : ""}</div>`);
+  n.f.forEach((f, i) => h += `<div class="it" onclick="getFile('${nid}',${i})"><span class="ic">📄</span><span class="nm">${esc(f)}</span><span class="ct">📩</span>
+    ${edit ? `<button class="btn s sm" onclick="event.stopPropagation();libOp('fren','${nid}',${i})">✏️</button><button class="btn d sm" onclick="event.stopPropagation();libOp('fdel','${nid}',${i})">🗑</button>` : ""}</div>`);
+  if (!kids.length && !n.f.length) h += `<div class="center muted">مفيش ملفات هنا لسه</div>`;
+  h += `</div>`;
+  if (n.f.length > 1) h += `<button class="btn" style="width:100%;margin-bottom:12px" onclick="getFile('${nid}',null)">📩 ابعتلي كل ملفات القسم (${n.f.length})</button>`;
+  if (S.admin) h += `<div class="row">${edit ? `<button class="btn s" onclick="libOp('add','${nid}')">➕ قسم جديد</button>` : ""}<button class="btn s" onclick="edit=!edit;render()">${edit ? "✅ خلصت" : "✏️ تعديل المكتبة"}</button></div>`
+    + (edit ? `<div class="muted" style="margin-top:8px">لإضافة كتب جديدة: ابعتها للبوت من صفحة المراجعة أو /admin ← المكتبة</div>` : "");
+  return h;
+}
+function libSearch() {
+  const q = libQ.trim(), N = S.lib.nodes;
+  if (!q) { $("lr").innerHTML = libList(stack.length ? stack[stack.length - 1].n : "root"); return; }
+  const path = id => { const p = []; let cur = id, g = 0; while (cur && cur !== "root" && g++ < 9) { p.unshift(N[cur].t); cur = Object.keys(N).find(k => N[k].ch.includes(cur)); } return p.join(" ‹ "); };
+  let h = `<div class="card list">`, k = 0;
+  for (const id in N) N[id].f.forEach((f, i) => {
+    const hay = (f + " " + path(id)).replace(/[أإآ]/g, "ا").replace(/ة/g, "ه"), qq = q.replace(/[أإآ]/g, "ا").replace(/ة/g, "ه");
+    if (qq.split(/\s+/).every(w => hay.includes(w)) && k++ < 60)
+      h += `<div class="it" onclick="getFile('${id}',${i})"><span class="ic">📄</span><span class="nm">${esc(f)}<div class="muted">${esc(path(id))}</div></span><span class="ct">📩</span></div>`;
+  });
+  h += (k ? "" : `<div class="center muted">ملقتش حاجة بالاسم ده</div>`) + `</div>`;
+  $("lr").innerHTML = h;
+}
+async function getFile(nid, i) { hap(); toast("⏳ جاري الإرسال..."); const r = await call("file", {nid, i}); toast(r.ok ? "✅ اتبعت في الشات مع البوت" : "⚠️ الملف مش متاح دلوقتي"); }
+async function libOp(op, nid, i) {
+  let title = "";
+  if (op === "add") { title = prompt("اسم القسم الجديد:"); if (!title) return; }
+  if (op === "ren") { title = prompt("الاسم الجديد:", S.lib.nodes[nid].t); if (!title) return; }
+  if (op === "fren") { title = prompt("اسم الملف الجديد:", S.lib.nodes[nid].f[i]); if (!title) return; }
+  if ((op === "del" || op === "fdel") && !confirm("متأكد إنك عايز تحذف؟")) return;
+  S.lib = (await call("lib", {op, nid, i, title})).lib; render(); toast("✅ تم");
+}
+
+// ============ الترجمة ============
+function trView() {
+  $("ttl").textContent = "🌐 الترجمة";
+  $("m").innerHTML = `<div class="card"><label>ترجم لـ</label><select id="tl"><option value="">تلقائي (عربي ⇄ إنجليزي)</option><option value="ar">🇪🇬 عربي</option><option value="en">🇬🇧 إنجليزي</option><option value="fr">🇫🇷 فرنساوي</option></select>
+  <label>النص</label><textarea id="tx" placeholder="اكتب أو الصق النص هنا..."></textarea><br><br>
+  <button class="btn" style="width:100%" onclick="doTr()">ترجم</button></div><div id="tro"></div>
+  <div class="muted" style="text-align:center">لترجمة صورة أو فويس، ابعتها للبوت في الشات على طول</div>`;
+}
+async function doTr() {
+  const text = $("tx").value.trim(); if (!text) return;
+  $("tro").innerHTML = '<div class="sp"></div>';
+  const r = await call("tr", {text, tl: $("tl").value});
+  $("tro").innerHTML = r.out ? `<div class="card"><div class="txt" id="tout">${esc(r.out)}</div><br><button class="btn s" style="width:100%" onclick="navigator.clipboard.writeText($('tout').innerText);toast('✅ اتنسخ')">📋 نسخ</button></div>` : `<div class="card center">الترجمة مش شغالة دلوقتي، جرب تاني</div>`;
+}
+
+// ============ تواصل ============
+function msgView() {
+  $("ttl").textContent = "💬 اقتراح أو شكوى";
+  $("m").innerHTML = `<div class="card"><div class="muted">رسالتك هتوصل لإدارة البوت، والرد هيجيلك في الشات مع البوت.</div><br>
+  <textarea id="sg" placeholder="اكتب رسالتك..."></textarea><br><br><button class="btn" style="width:100%" onclick="sendSg()">📨 ابعت</button></div>`;
+}
+async function sendSg() { const t = $("sg").value.trim(); if (!t) return; await call("suggest", {text: t}); $("sg").value = ""; toast("✅ رسالتك وصلت، شكراً ليك"); }
+
+// ============ الإدارة ============
+let A = null;
+async function admView() {
+  $("ttl").textContent = "⚙️ لوحة الإدارة";
+  $("m").innerHTML = '<div class="sp"></div>';
+  A = await call("adm");
+  const st = A.stats, T = A.tg;
+  const sw = (k, on, t) => `<div class="tg"><span>${t}</span><button class="sw ${on ? "on" : ""}" onclick="tgl('${k}')"></button></div>`;
+  $("m").innerHTML = `<div class="card"><div class="stats">
+    <div class="stat"><b>${st.users}</b><span>👤 مستخدم</span></div><div class="stat"><b>${st.groups}</b><span>👥 جروب</span></div>
+    <div class="stat"><b>${st.channels}</b><span>📢 قناة</span></div><div class="stat"><b>${st.bc}</b><span>📨 إذاعة</span></div></div></div>
+  <div class="card"><h3>التشغيل والإيقاف</h3>${sw("translate_on", T.translate_on, "🌐 الترجمة")}${sw("notify_new", T.notify_new, "🔔 إشعار عضو جديد")}
+    ${sw("allow_groups", T.allow_groups, "🔓 دخول جروبات جديدة")}${sw("fs", T.fs, "🔒 الاشتراك الإجباري")}${sw("lib", T.lib, "📚 المكتبة")}</div>
+  <div class="card grid">
+    <button class="btn" onclick="go({f:bcView})">📢 إذاعة رسالة</button>
+    <button class="btn" onclick="go({f:postsView})">📝 نشر منشور محفوظ</button>
+    <button class="btn" onclick="go({f:grpView})">👥 ترحيب الجروبات</button>
+    <button class="btn" onclick="go({f:fsView})">🔒 قنوات الاشتراك الإجباري</button>
+    <button class="btn s" onclick="tab='home';edit=true;stack=[];render()">✏️ تعديل دليل الطالب</button>
+    <button class="btn s" onclick="tab='lib';edit=true;stack=[];render()">✏️ تعديل المكتبة</button>
+    <button class="btn s" onclick="W.close()">🤖 باقي الإعدادات في /admin جوه البوت</button></div>`;
+}
+async function tgl(k) { hap(); await call("toggle", {k}); stack.length ? render() : admView(); }
+function bcView() {
+  $("ttl").textContent = "📢 إذاعة";
+  $("m").innerHTML = `<div class="card"><label>تتبعت لـ</label><select id="bt"><option value="users">👤 المستخدمين</option><option value="groups">👥 الجروبات</option><option value="all">🌍 الكل (مستخدمين + جروبات)</option><option value="channels">📢 القنوات</option></select>
+  <label>الرسالة</label><textarea id="bx"></textarea><div class="muted">لو عايز تبعت صورة أو فيديو استخدم البرودكاست من /admin في البوت</div><br>
+  <button class="btn" style="width:100%" onclick="doBc()">📤 ابعت</button></div>`;
+}
+async function doBc() {
+  const text = $("bx").value.trim(); if (!text || !confirm("متأكد إنك عايز تبعت؟")) return;
+  toast("⏳ جاري الإرسال..."); const r = await call("bcast", {to: $("bt").value, text});
+  toast(`✅ اتبعت: ${r.sent} | ❌ فشل: ${r.failed}`); $("bx").value = "";
+}
+function postsView() {
+  $("ttl").textContent = "📝 المنشورات";
+  const ps = Object.entries(A.posts);
+  let h = `<div class="card list">`;
+  ps.reverse().forEach(([k, t]) => h += `<div class="it"><span class="nm">${esc(t.replace(/<[^>]+>/g, ""))}</span>
+    <button class="btn sm" onclick="pub('${k}','channels')">📢 القنوات</button><button class="btn sm" onclick="pub('${k}','groups')">👥 الجروبات</button></div>`);
+  h += (ps.length ? "" : `<div class="center muted">مفيش منشورات. اعمل واحد من /admin ← صانع المنشورات</div>`) + `</div>`;
+  $("m").innerHTML = h;
+}
+async function pub(id, to) { if (!confirm(to === "channels" ? "تبعته لكل القنوات؟" : "تبعته لكل الجروبات؟")) return; toast("⏳ جاري النشر..."); const r = await call("post", {id, to}); toast(`✅ اتنشر في ${r.sent} من ${r.total}`); }
+function grpView() {
+  $("ttl").textContent = "👥 ترحيب الجروبات";
+  let h = `<div class="card">`;
+  for (const g in A.groups) h += `<div class="tg"><span>${esc(A.groups[g].t)}</span><button class="sw ${A.groups[g].w ? "on" : ""}" onclick="tglG('${g}')"></button></div>`;
+  $("m").innerHTML = h + `</div><div class="muted" style="text-align:center">نص الترحيب وباقي إعدادات الجروب من /admin ← المجموعات</div>`;
+}
+async function tglG(g) { await call("toggle", {k: "w:" + g}); A.groups[g].w = !A.groups[g].w; render(); }
+function fsView() {
+  $("ttl").textContent = "🔒 الاشتراك الإجباري";
+  let h = `<div class="card"><h3>القنوات المطلوبة (${A.fs.list.length})</h3>`;
+  A.fs.list.forEach(u => h += `<span class="chip">@${esc(u)} <i onclick="fsOp('rm','${esc(u)}')">✕</i></span>`);
+  h += `<div class="muted" style="margin-top:8px">القايمة بتتسحب تلقائي من قنوات البوت. ✕ تشيل القناة من الإجباري.</div></div>
+  <div class="card"><label>إضافة قناة</label><div class="row"><input id="fa" placeholder="@channel"><button class="btn sm" onclick="fsOp('add',$('fa').value)">➕</button></div>
+  <label>لينك فولدر (اشتراك بضغطة واحدة)</label><div class="row"><input id="ff" value="${esc(A.fs.folder)}" placeholder="https://t.me/addlist/..."><button class="btn sm" onclick="fsOp('folder',$('ff').value)">💾</button></div></div>`;
+  $("m").innerHTML = h;
+}
+async function fsOp(op, u) { await call("fs", {op, u}); A = await call("adm"); render(); toast("✅ تم"); }
+
+load();
+</script>
+</body>
+</html>

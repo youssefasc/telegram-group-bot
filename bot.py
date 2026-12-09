@@ -490,6 +490,9 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     save(data)
     welcome = data["welcome"]
     keyboard = []
+    if data.get("app_url"):
+        from telegram import WebAppInfo
+        keyboard.append([InlineKeyboardButton("📱 افتح تطبيق الكلية", web_app=WebAppInfo(data["app_url"]), api_kwargs={"style": "success"})])
     for btn in welcome["buttons"]:
         if btn.get("url"):
             keyboard.append([InlineKeyboardButton(btn["text"], url=fmt_url(btn["url"], context))])
@@ -1867,6 +1870,9 @@ async def handle_private_message(update: Update, context: ContextTypes.DEFAULT_T
     save(data)
     welcome = data["welcome"]
     keyboard = []
+    if data.get("app_url"):
+        from telegram import WebAppInfo
+        keyboard.append([InlineKeyboardButton("📱 افتح تطبيق الكلية", web_app=WebAppInfo(data["app_url"]), api_kwargs={"style": "success"})])
     for btn in welcome["buttons"]:
         if btn.get("url"):
             keyboard.append([InlineKeyboardButton(btn["text"], url=fmt_url(btn["url"], context))])
