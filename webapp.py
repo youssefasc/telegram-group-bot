@@ -286,7 +286,194 @@ async def handle(app, body):
                 pass
         return {"sent": ok, "total": len(targets)}
 
+    # ==================== كل الإعدادات (قراءة/تعديل) ====================
+    if act == "all":
+        import answers, forcesub, posts, libreview
+        skip = {"seen_members", "left_members", "violations", "admins_cache", "last_welcome_id"}
+        chs = data.get("channels", {})
+        groups = {gid: {k: v for k, v in core.get_group(data, gid).items() if k not in skip}
+                  for gid in list(data.get("groups", {})) if gid not in chs and gid.startswith("-")}
+        channels = {cid: core.get_channel(data, cid) for cid in list(chs)}
+        a = answers.get(data)
+        R = libreview.q(data)
+        review = {k: {kk: i.get(kk) for kk in ("name", "year", "groups", "subject", "src")}
+                  for k, i in R["items"].items() if i.get("state") == "new"}
+        import groupx
+        return {"groups": groups, "channels": channels, "welcome": data.get("welcome", {}),
+                "banned": data.get("banned_users", []), "admins": data.get("sub_admins", []),
+                "owner": core.is_owner(uid), "triggers": a["triggers"], "pagesRaw": a["pages"],
+                "guide": {"on": a.get("guide_on", True), "text": a.get("guide_text", "🎓 دليل الطالب")},
+                "posts": posts._posts(data), "review": review, "years": libreview.YEARS,
+                "subjects": {y: libreview.subjects(library_get(data), y) for y in libreview.YEARS},
+                "glist": {y: libreview.gl(y) for y in libreview.YEARS},
+                "locks": [[k, n] for k, n, _ in groupx.LOCKS],
+                "lib_caption": data.get("library", {}).get("caption", ""),
+                "blocked": len(data.get("blocked_users", []))}
+
+    if act == "set":  # تعديل أي إعداد: path = ["groups", gid, "welcome_text"] مثلاً
+        path, val = body["path"], body.get("val")
+        root = path[0]
+        allowed = {"groups", "channels", "welcome", "banned_users", "answers", "posts", "library"}
+        if root == "sub_admins":
+            if not core.is_owner(uid):
+                return {"error": "admin"}
+        elif root not in allowed:
+            return {"error": "path"}
+        cur = data
+        for k in path[:-1]:
+            cur = cur[int(k)] if isinstance(cur, list) else cur.setdefault(k, {})
+        last = path[-1]
+        if body.get("del"):
+            cur.pop(int(last) if isinstance(cur, list) else last, None)
+        elif isinstance(cur, list):
+            if last == "+":
+                cur.append(val)
+            else:
+                cur[int(last)] = val
+        else:
+            cur[last] = val
+        core.save(data)
+        return {"ok": 1}
+
+    if act == "gact":  # أكشنز الجروبات
+        op, gid = body["op"], body["gid"]
+        if op == "leave":
+            try:
+                await bot.leave_chat(int(gid))
+            except Exception:
+                pass
+            data["groups"].pop(gid, None)
+        elif op == "copy":
+            src = data["groups"][gid]
+            keep = {"title", "joined", "seen_members", "left_members", "violations", "last_welcome_id", "admins_cache"}
+            for dst in body["to"]:
+                if dst in data["groups"] and dst != gid:
+                    for k, v in src.items():
+                        if k not in keep:
+                            data["groups"][dst][k] = copy.deepcopy(v)
+        core.save(data)
+        return {"ok": 1}
+
+    if act == "page_new":
+        import answers
+        a = answers.get(data)
+        pid = answers.new_id(a, "p")
+        a["pages"][pid] = {"text": body.get("text", "صفحة جديدة"), "buttons": []}
+        if body.get("from"):
+            a["pages"][body["from"]].setdefault("buttons", []).append([{"text": body.get("btn", "📄 صفحة جديدة"), "page": pid}])
+        core.save(data)
+        return {"pid": pid}
+
+    if act == "trig":
+        import answers
+        a = answers.get(data)
+        op = body["op"]
+        if op == "add":
+            tid = answers.new_id(a, "t")
+            a["triggers"].append({"id": tid, "keywords": body["kw"], "page": body["page"], "where": body.get("where", "all"), "on": True})
+        else:
+            t = next(x for x in a["triggers"] if x["id"] == body["id"])
+            if op == "del":
+                a["triggers"].remove(t)
+            else:
+                t.update({k: body[k] for k in ("keywords", "page", "where", "on") if k in body})
+        core.save(data)
+        return {"ok": 1}
+
+    if act == "rev":  # مراجعة الكتب
+        import libreview, library
+        R = libreview.q(data)
+        it = R["items"].get(body["id"])
+        if not it:
+            return {"error": "gone"}
+        op = body["op"]
+        if op == "show":
+            await bot.send_document(uid, it["file_id"], caption=f"📚 للمراجعة: {it['name']}")
+            return {"ok": 1}
+        if op == "skip":
+            it["state"] = "skip"
+        elif op == "del":
+            R["items"].pop(body["id"], None)
+        elif op == "ok":
+            it["year"], it["groups"], it["subject"] = body["year"], body["groups"], body["subject"].strip()
+            lib = library.get_lib(data)
+            ynid = libreview.year_node(lib, it["year"])
+            for g in it["groups"]:
+                gn = libreview.group_node(lib, ynid, g)
+                sn = next((c for c in lib["nodes"][gn]["children"] if libreview.same(lib["nodes"][c]["title"], it["subject"])), None)
+                if not sn:
+                    sn = library.new_node(lib, gn, it["subject"])
+                files = lib["nodes"][sn].setdefault("files", [])
+                if not any(f.get("file_id") == it["file_id"] for f in files):
+                    files.append({"type": "document", "file_id": it["file_id"], "name": lib["nodes"][sn]["title"], "orig": it["name"]})
+            it["state"] = "done"
+            core.save(data)
+            try:
+                import renamer
+                await renamer.run(60)
+            except Exception:
+                pass
+            return {"ok": 1, "lib": _lib(core.load())}
+        core.save(data)
+        return {"ok": 1}
+
+    if act == "post_new":
+        import posts, uuid as _u
+        pid = _u.uuid4().hex[:8]
+        posts._posts(data)[pid] = {"type": "text", "text": body["text"], "btns": body.get("btns", [])}
+        core.save(data)
+        return {"id": pid}
+
+    if act == "post_to":
+        import posts
+        p = posts._posts(data)[body["id"]]
+        try:
+            t = body["to"]
+            await posts.send_post(bot, int(t) if str(t).lstrip("-").isdigit() else t, p)
+            return {"ok": 1}
+        except Exception as e:
+            return {"error": "send", "msg": str(e)[:120]}
+
+    if act == "bc2":  # برودكاست كامل من التطبيق
+        import broadcast
+        key = body.get("to", "users")
+        ids = broadcast.audience(data, key)
+        rows = body.get("rows", [])
+        media = data.get("_app_media", {}).get(str(uid)) if body.get("media") else None
+        text = body.get("text", "")
+
+        async def one(cid):
+            kb = broadcast.build_kb(rows, data, for_group=cid < 0)
+            if media:
+                await bot.copy_message(cid, media["chat"], media["mid"], reply_markup=kb)
+            else:
+                await bot.send_message(cid, text, reply_markup=kb, parse_mode="HTML", disable_web_page_preview=True)
+        if body.get("preview"):
+            await one(uid)
+            return {"ok": 1}
+        ok, blk, fail = await broadcast.run(bot, ids, one)
+        await bot.send_message(uid, broadcast.report(dict(broadcast.AUD)[key], len(ids), ok, blk, fail), parse_mode="Markdown")
+        return {"sent": ok, "blk": blk, "fail": fail, "total": len(ids)}
+
+    if act == "aud":
+        import broadcast
+        m = data.get("_app_media", {}).get(str(uid))
+        return {"aud": {k: len(broadcast.audience(data, k)) for k, _ in broadcast.AUD},
+                "ready": {k: v[0] for k, v in broadcast.ready(data).items()}, "media": bool(m), "mtype": (m or {}).get("type")}
+
+    if act == "media_wait":  # الأدمن هيبعت ميديا للبوت تتسجل للتطبيق
+        st = data.setdefault("_user_state", {}).setdefault(str(uid), {})
+        st["app_media"] = 1
+        core.save(data)
+        await bot.send_message(uid, "📎 ابعتلي دلوقتي الصورة أو الفيديو أو الملف (بالكابشن) اللي عايز تذيعه، وبعدين ارجع للتطبيق.")
+        return {"ok": 1}
+
     return {"error": "unknown"}
+
+
+def library_get(data):
+    import library
+    return library.get_lib(data)
 
 
 async def image(app, fid):

@@ -1400,6 +1400,8 @@ async def _handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     # ===== برودكاست =====
     elif cb == "admin_broadcast_menu":
+        import broadcast
+        return await broadcast.start(query, context)
         kb = InlineKeyboardMarkup([
             [InlineKeyboardButton("👤 للأشخاص بس", callback_data="bcast_users")],
             [InlineKeyboardButton("👥 للمجموعات بس", callback_data="bcast_groups")],
@@ -2369,8 +2371,10 @@ def build_app():
     app.add_handler(CommandHandler(["setgemini", "setgemeni", "setgimini"], extras.set_gemini), group=-7)
     app.add_handler(CallbackQueryHandler(extras.callback, pattern=r"^tr:"))
     app.add_handler(CallbackQueryHandler(forcesub.admin_cb, pattern=r"^afs"))
-    import posts
+    import posts, broadcast
     from telegram.ext import InlineQueryHandler
+    app.add_handler(CallbackQueryHandler(broadcast.callback, pattern=r"^bc:"))
+    app.add_handler(MessageHandler(filters.ChatType.PRIVATE & ~filters.COMMAND, broadcast.on_message), group=-8)
     app.add_handler(CallbackQueryHandler(posts.callback, pattern=r"^pm:"))
     app.add_handler(MessageHandler(filters.ChatType.PRIVATE & ~filters.COMMAND, posts.on_message), group=-9)
     app.add_handler(InlineQueryHandler(posts.inline_query))

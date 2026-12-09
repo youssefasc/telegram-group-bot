@@ -242,66 +242,280 @@ function msgView() {
 async function sendSg() { const t = $("sg").value.trim(); if (!t) return; await call("suggest", {text: t}); $("sg").value = ""; toast("✅ رسالتك وصلت، شكراً ليك"); }
 
 // ============ الإدارة ============
-let A = null;
+let A = null, AL = null;
+async function setv(path, val, del) { await call("set", {path, val, del: !!del}); }
+async function loadAll() { AL = await call("all"); }
+const sw2 = (on, fn) => `<button class="sw ${on ? "on" : ""}" onclick="${fn}"></button>`;
+const line = (t, right) => `<div class="tg"><span>${t}</span>${right}</div>`;
+const sec = (t, f) => `<div class="it" onclick="go({f:${f}})"><span class="nm">${t}</span><span class="ct">‹</span></div>`;
+
 async function admView() {
   $("ttl").textContent = "⚙️ لوحة الإدارة";
   $("m").innerHTML = '<div class="sp"></div>';
-  A = await call("adm");
+  [A] = await Promise.all([call("adm"), loadAll()]);
   const st = A.stats, T = A.tg;
-  const sw = (k, on, t) => `<div class="tg"><span>${t}</span><button class="sw ${on ? "on" : ""}" onclick="tgl('${k}')"></button></div>`;
+  const sw = (k, on, t) => line(t, sw2(on, `tgl('${k}')`));
+  const nrev = Object.keys(AL.review).length;
   $("m").innerHTML = `<div class="card"><div class="stats">
     <div class="stat"><b>${st.users}</b><span>👤 مستخدم</span></div><div class="stat"><b>${st.groups}</b><span>👥 جروب</span></div>
-    <div class="stat"><b>${st.channels}</b><span>📢 قناة</span></div><div class="stat"><b>${st.bc}</b><span>📨 إذاعة</span></div></div></div>
+    <div class="stat"><b>${st.channels}</b><span>📢 قناة</span></div><div class="stat"><b>${st.bc}</b><span>📨 إذاعة</span></div></div>
+    <div class="muted" style="margin-top:8px;text-align:center">🚫 حاظرين البوت: ${AL.blocked}</div></div>
   <div class="card"><h3>التشغيل والإيقاف</h3>${sw("translate_on", T.translate_on, "🌐 الترجمة")}${sw("notify_new", T.notify_new, "🔔 إشعار عضو جديد")}
     ${sw("allow_groups", T.allow_groups, "🔓 دخول جروبات جديدة")}${sw("fs", T.fs, "🔒 الاشتراك الإجباري")}${sw("lib", T.lib, "📚 المكتبة")}</div>
-  <div class="card grid">
-    <button class="btn" onclick="go({f:bcView})">📢 إذاعة رسالة</button>
-    <button class="btn" onclick="go({f:postsView})">📝 نشر منشور محفوظ</button>
-    <button class="btn" onclick="go({f:grpView})">👥 ترحيب الجروبات</button>
-    <button class="btn" onclick="go({f:fsView})">🔒 قنوات الاشتراك الإجباري</button>
-    <button class="btn s" onclick="tab='home';edit=true;stack=[];render()">✏️ تعديل دليل الطالب</button>
-    <button class="btn s" onclick="tab='lib';edit=true;stack=[];render()">✏️ تعديل المكتبة</button>
-    <button class="btn s" onclick="W.close()">🤖 باقي الإعدادات في /admin جوه البوت</button></div>`;
+  <div class="card list">
+    ${sec("📢 برودكاست", "bcView")}${sec("📝 صانع المنشورات", "postsView")}
+    ${sec("👥 المجموعات", "grpList")}${sec("📢 القنوات", "chList")}
+    ${sec("🎓 دليل الطالب والردود", "guideView")}${sec(`📚 مراجعة الكتب ${nrev ? `(${nrev} جديد)` : ""}`, "revView")}
+    ${sec("✏️ تعديل المكتبة", "libEdit")}${sec("🔒 الاشتراك الإجباري", "fsView")}
+    ${sec("💬 رسالة /start", "startView")}${sec("🚫 المحظورين", "banView")}
+    ${AL.owner ? sec("👮 الأدمنز", "admsView") : ""}</div>`;
 }
-async function tgl(k) { hap(); await call("toggle", {k}); stack.length ? render() : admView(); }
-function bcView() {
-  $("ttl").textContent = "📢 إذاعة";
-  $("m").innerHTML = `<div class="card"><label>تتبعت لـ</label><select id="bt"><option value="users">👤 المستخدمين</option><option value="groups">👥 الجروبات</option><option value="all">🌍 الكل (مستخدمين + جروبات)</option><option value="channels">📢 القنوات</option></select>
-  <label>الرسالة</label><textarea id="bx"></textarea><div class="muted">لو عايز تبعت صورة أو فيديو استخدم البرودكاست من /admin في البوت</div><br>
-  <button class="btn" style="width:100%" onclick="doBc()">📤 ابعت</button></div>`;
-}
-async function doBc() {
-  const text = $("bx").value.trim(); if (!text || !confirm("متأكد إنك عايز تبعت؟")) return;
-  toast("⏳ جاري الإرسال..."); const r = await call("bcast", {to: $("bt").value, text});
-  toast(`✅ اتبعت: ${r.sent} | ❌ فشل: ${r.failed}`); $("bx").value = "";
-}
-function postsView() {
-  $("ttl").textContent = "📝 المنشورات";
-  const ps = Object.entries(A.posts);
-  let h = `<div class="card list">`;
-  ps.reverse().forEach(([k, t]) => h += `<div class="it"><span class="nm">${esc(t.replace(/<[^>]+>/g, ""))}</span>
-    <button class="btn sm" onclick="pub('${k}','channels')">📢 القنوات</button><button class="btn sm" onclick="pub('${k}','groups')">👥 الجروبات</button></div>`);
-  h += (ps.length ? "" : `<div class="center muted">مفيش منشورات. اعمل واحد من /admin ← صانع المنشورات</div>`) + `</div>`;
+async function tgl(k) { hap(); await call("toggle", {k}); if (stack.length) { A = await call("adm"); render(); } else admView(); }
+function libEdit() { tab = "lib"; edit = true; stack = []; render(); }
+
+// ---------- برودكاست ----------
+let BC = {rows: [], text: "", media: false, to: "users"};
+async function bcView() {
+  $("ttl").textContent = "📢 برودكاست";
+  $("m").innerHTML = '<div class="sp"></div>';
+  const I = await call("aud"); BC.I = I;
+  if (!I.media) BC.media = false;
+  const has = k => BC.rows.some(r => r.some(b => b.k === k));
+  let h = `<div class="card"><h3>1️⃣ الرسالة</h3>
+    <div class="row"><button class="btn ${BC.media ? "s" : ""} sm" style="flex:1" onclick="BC.media=false;render()">✍️ نص</button>
+    <button class="btn ${BC.media ? "" : "s"} sm" style="flex:1" onclick="pickMedia()">📎 صورة / فيديو / ملف</button></div><br>`;
+  h += BC.media ? `<div class="muted">✅ هتتبعت الرسالة اللي بعتها للبوت (${esc(I.mtype || "ميديا")}) بالكابشن بتاعها.</div><br><button class="btn s sm" onclick="pickMedia()">🔄 غيّرها</button>`
+    : `<textarea id="bcx" oninput="BC.text=this.value" placeholder="اكتب الرسالة... (تقدر تستخدم <b>بولد</b> و <i>مائل</i>)">${esc(BC.text)}</textarea>`;
+  h += `</div><div class="card"><h3>2️⃣ الأزرار</h3><div>`;
+  for (const k in I.ready) h += `<span class="chip" style="cursor:pointer;${has(k) ? "background:var(--acc);color:var(--acctx)" : ""}" onclick="bcReady('${k}')">${has(k) ? "✅" : "➕"} ${esc(I.ready[k])}</span>`;
+  h += `</div><label>أزرار بلينك (كل سطر = صف، و | بين الأزرار في نفس الصف)</label>
+    <textarea id="bcl" style="min-height:70px" placeholder="القناة - https://t.me/FOLawCU | الموقع - https://law.cu.edu.eg"></textarea><br><br>
+    <div class="row"><button class="btn s" onclick="bcLinks()">➕ ضيف الأزرار</button><button class="btn d" onclick="BC.rows=[];render()">🗑️ امسح الأزرار</button></div>
+    <div class="muted" style="margin-top:8px">${BC.rows.map(r => r.map(b => esc(b.t || I.ready[b.k])).join(" | ")).join("<br>") || "مفيش أزرار"}</div></div>
+  <div class="card"><h3>3️⃣ الجمهور</h3>`;
+  [["users","👤 المستخدمين"],["groups","👥 الجروبات"],["all","🌍 الكل (مستخدمين + جروبات)"],["channels","📢 القنوات"]].forEach(([k, t]) =>
+    h += `<div class="tg" onclick="BC.to='${k}';render()" style="cursor:pointer"><span>${BC.to === k ? "🔘" : "⚪"} ${t}</span><span class="ct">${I.aud[k]}</span></div>`);
+  h += `</div><div class="row"><button class="btn s" onclick="bcSend(true)">👁️ معاينة عندي</button><button class="btn g" onclick="bcSend(false)">📤 ابعت</button></div>`;
   $("m").innerHTML = h;
 }
-async function pub(id, to) { if (!confirm(to === "channels" ? "تبعته لكل القنوات؟" : "تبعته لكل الجروبات؟")) return; toast("⏳ جاري النشر..."); const r = await call("post", {id, to}); toast(`✅ اتنشر في ${r.sent} من ${r.total}`); }
-function grpView() {
-  $("ttl").textContent = "👥 ترحيب الجروبات";
-  let h = `<div class="card">`;
-  for (const g in A.groups) h += `<div class="tg"><span>${esc(A.groups[g].t)}</span><button class="sw ${A.groups[g].w ? "on" : ""}" onclick="tglG('${g}')"></button></div>`;
-  $("m").innerHTML = h + `</div><div class="muted" style="text-align:center">نص الترحيب وباقي إعدادات الجروب من /admin ← المجموعات</div>`;
+async function pickMedia() { await call("media_wait"); BC.media = true; toast("📎 ابعت الميديا للبوت في الشات، وبعدين ارجع هنا"); setTimeout(() => W.close(), 1200); }
+function bcReady(k) { const has = BC.rows.some(r => r.some(b => b.k === k)); BC.rows = has ? BC.rows.map(r => r.filter(b => b.k !== k)).filter(r => r.length) : BC.rows.concat([[{k}]]); render(); }
+function parseRows(t) {
+  const rows = [], bad = [];
+  t.split("\n").filter(x => x.trim()).forEach(l => {
+    const row = []; let ok = true;
+    l.split("|").forEach(p => { const i = p.lastIndexOf(" - ") >= 0 ? p.lastIndexOf(" - ") : p.indexOf("-"); if (i < 0) { ok = false; return; }
+      let tt = p.slice(0, i).trim(), u = p.slice(i).replace(/^\s*-\s*/, "").trim(); if (u.startsWith("t.me/")) u = "https://" + u;
+      if (!tt || !/^(https?:\/\/|tg:\/\/)\S+$/.test(u)) ok = false; else row.push({t: tt, u}); });
+    ok && row.length ? rows.push(row) : bad.push(l);
+  });
+  return [rows, bad];
 }
-async function tglG(g) { await call("toggle", {k: "w:" + g}); A.groups[g].w = !A.groups[g].w; render(); }
+function bcLinks() { const [r, bad] = parseRows($("bcl").value); BC.rows = BC.rows.concat(r); if (bad.length) alert("السطور دي مش مظبوطة ومتضافتش:\n" + bad.join("\n") + "\n\nالشكل الصح: نص الزرار - https://link"); render(); }
+async function bcSend(preview) {
+  if (!BC.media && !BC.text.trim()) return toast("اكتب الرسالة الأول");
+  if (!preview && !confirm(`تبعتها لـ ${BC.I.aud[BC.to]}؟`)) return;
+  toast(preview ? "⏳ بتتبعت ليك..." : "⏳ جاري الإرسال، التقرير هيوصلك في الشات");
+  const r = await call("bc2", {text: BC.text, media: BC.media, rows: BC.rows, to: BC.to, preview});
+  if (preview) toast("✅ المعاينة وصلتك في الشات مع البوت");
+  else { toast(`✅ وصل: ${r.sent} | 🚫 حاظرين: ${r.blk} | ❌ فشل: ${r.fail}`); BC = {rows: [], text: "", media: false, to: "users"}; }
+}
+
+// ---------- المنشورات ----------
+function postsView() {
+  $("ttl").textContent = "📝 المنشورات";
+  let h = `<div class="card"><h3>➕ منشور جديد (نص)</h3><textarea id="pt" placeholder="نص المنشور (تقدر تستخدم <b>بولد</b>)"></textarea>
+    <label>الأزرار (اسم - لينك، كل سطر صف، و | بين الأزرار)</label><textarea id="pb" style="min-height:60px"></textarea><br><br>
+    <button class="btn" style="width:100%" onclick="postNew()">💾 احفظ المنشور</button><div class="muted" style="margin-top:6px">لمنشور بصورة: ابعته من /admin ← صانع المنشورات</div></div><div class="card list">`;
+  const ps = Object.entries(AL.posts).reverse();
+  ps.forEach(([k, p]) => h += `<div class="it" style="flex-wrap:wrap"><span class="nm">${p.type !== "text" ? "🖼️ " : ""}${esc((p.text || p.type).replace(/<[^>]+>/g, "").slice(0, 70))}</span>
+    <div class="row" style="width:100%"><button class="btn sm" style="flex:1" onclick="pub('${k}','channels')">📢 كل القنوات</button><button class="btn sm" style="flex:1" onclick="pub('${k}','groups')">👥 كل الجروبات</button>
+    <button class="btn s sm" onclick="postTo('${k}')">🎯</button><button class="btn d sm" onclick="postDel('${k}')">🗑</button></div></div>`);
+  $("m").innerHTML = h + (ps.length ? "" : `<div class="center muted">مفيش منشورات</div>`) + `</div>`;
+}
+async function postNew() { const t = $("pt").value.trim(); if (!t) return; const [rows] = parseRows($("pb").value);
+  await call("post_new", {text: t, btns: rows.map(r => r.map(b => ({t: b.t, u: b.u})))}); await loadAll(); render(); toast("✅ اتحفظ"); }
+async function pub(id, to) { if (!confirm(to === "channels" ? "تبعته لكل القنوات؟" : "تبعته لكل الجروبات؟")) return; toast("⏳ جاري النشر..."); const r = await call("post", {id, to}); toast(`✅ اتنشر في ${r.sent} من ${r.total}`); }
+async function postTo(id) { const t = prompt("يوزر القناة أو الجروب (مثال @FOLawCU):"); if (!t) return; const r = await call("post_to", {id, to: t.trim().replace("https://t.me/", "@")}); toast(r.ok ? "✅ اتبعت" : "❌ " + (r.msg || "مبعتش")); }
+async function postDel(id) { if (!confirm("تحذف المنشور؟")) return; await setv(["posts", id], null, true); await loadAll(); render(); }
+
+// ---------- المجموعات ----------
+function grpList() {
+  $("ttl").textContent = "👥 المجموعات";
+  let h = `<div class="card list">`;
+  for (const g in AL.groups) h += `<div class="it" onclick="go({f:()=>grpView('${g}')})"><span class="ic">👥</span><span class="nm">${esc(AL.groups[g].title || g)}</span><span class="ct">${AL.groups[g].welcome_enabled ? "👋" : ""} ‹</span></div>`;
+  $("m").innerHTML = h + `</div>`;
+}
+async function gset(g, k, v) { AL.groups[g][k] = v; await setv(["groups", g, k], v); render(); }
+const ACT = {delete: "🗑️ حذف", mute: "🔇 كتم", ban: "⛔ طرد"};
+function prot(g, key, title) {
+  const G = AL.groups[g], p = "anti_" + key;
+  return `<div class="card"><h3>${title}</h3>${line("التشغيل", sw2(G[p], `gset('${g}','${p}',${!G[p]})`))}
+   ${line("العقوبة", `<select style="width:auto" onchange="gset('${g}','${p}_action',this.value)">${Object.entries(ACT).map(([k, t]) => `<option value="${k}" ${G[p + "_action"] === k ? "selected" : ""}>${t}</option>`).join("")}</select>`)}
+   ${line("بعد كام مخالفة", `<input type="number" min="1" style="width:80px" value="${G[p + "_threshold"] || 1}" onchange="gset('${g}','${p}_threshold',+this.value)">`)}
+   ${G[p + "_action"] === "mute" ? line("مدة الكتم (دقايق)", `<input type="number" min="1" style="width:80px" value="${G[p + "_mute_duration"] || 60}" onchange="gset('${g}','${p}_mute_duration',+this.value)">`) : ""}
+   ${key === "words" ? listEd(g, "anti_words_list", "كلمة ممنوعة") : ""}</div>`;
+}
+function listEd(g, k, ph) {
+  const L = AL.groups[g][k] || [];
+  return `<div style="margin-top:8px">${L.map((x, i) => `<span class="chip">${esc(x)} <i onclick="lDel('${g}','${k}',${i})">✕</i></span>`).join("")}</div>
+   <div class="row" style="margin-top:6px"><input id="li_${k}" placeholder="${ph}"><button class="btn sm" onclick="lAdd('${g}','${k}')">➕</button></div>`;
+}
+async function lAdd(g, k) { const v = $("li_" + k).value.trim(); if (!v) return; const L = (AL.groups[g][k] || []).concat([v]); await gset(g, k, L); }
+async function lDel(g, k, i) { const L = AL.groups[g][k].slice(); L.splice(i, 1); await gset(g, k, L); }
+function btnsEd(path, list, onchg) {
+  return `<div>${list.map((b, i) => `<div class="tg"><span>${esc(b.text)}<div class="muted">${esc(b.url || "")}</div></span><button class="btn d sm" onclick='bDel(${J(path)},${i})'>🗑</button></div>`).join("")}</div>
+   <button class="btn s" style="width:100%;margin-top:6px" onclick='bAdd(${J(path)})'>➕ زرار</button>`;
+}
+function getP(path) { let c = AL; const m = {groups: "groups", channels: "channels", welcome: "welcome"}; c = AL[m[path[0]]]; for (const k of path.slice(1)) c = c[k]; return c; }
+async function bAdd(path) { const t = prompt("اسم الزرار:"); if (!t) return; const u = prompt("اللينك:"); if (!u) return;
+  const L = getP(path).concat([{text: t, url: u.trim()}]); await setv(path, L); setLocal(path, L); render(); }
+async function bDel(path, i) { const L = getP(path).slice(); L.splice(i, 1); await setv(path, L); setLocal(path, L); render(); }
+function setLocal(path, v) { let c = AL[path[0]]; for (const k of path.slice(1, -1)) c = c[k]; c[path[path.length - 1]] = v; }
+function grpView(g) {
+  const G = AL.groups[g];
+  $("ttl").textContent = G.title || g;
+  const once = (k) => `<select style="width:auto" onchange="gset('${g}','${k}',this.value==='1')"><option value="1" ${G[k] ? "selected" : ""}>أول مرة بس</option><option value="0" ${G[k] ? "" : "selected"}>كل مرة</option></select>`;
+  let h = `<div class="card"><h3>👋 الترحيب</h3>${line("التشغيل", sw2(G.welcome_enabled, `gset('${g}','welcome_enabled',${!G.welcome_enabled})`))}
+    ${line("الإرسال", once("welcome_once"))}
+    ${line("أزرار قنوات الفرقة", sw2(G.welcome_year_buttons !== false, `gset('${g}','welcome_year_buttons',${G.welcome_year_buttons === false})`))}
+    ${line("امسح الترحيب اللي قبله", sw2(G.welcome_delete_prev !== false, `gset('${g}','welcome_delete_prev',${G.welcome_delete_prev === false})`))}
+    <label>النص ({name} = اسم العضو، {group} = اسم الجروب)</label><textarea id="wt">${esc(G.welcome_text)}</textarea>
+    <button class="btn s" style="width:100%;margin-top:6px" onclick="gset('${g}','welcome_text',$('wt').value)">💾 احفظ النص</button>
+    <label>أزرار الترحيب</label>${btnsEd(["groups", g, "welcome_buttons"], G.welcome_buttons || [])}</div>
+  <div class="card"><h3>🚪 المغادرة</h3>${line("التشغيل", sw2(G.leave_enabled, `gset('${g}','leave_enabled',${!G.leave_enabled})`))}${line("الإرسال", once("leave_once"))}
+    <textarea id="lt">${esc(G.leave_text)}</textarea><button class="btn s" style="width:100%;margin-top:6px" onclick="gset('${g}','leave_text',$('lt').value)">💾 احفظ</button></div>
+  ${prot(g, "links", "🔗 حظر الروابط")}${prot(g, "username", "👤 حظر اليوزر")}${prot(g, "forward", "↩️ حظر الفورورد")}${prot(g, "words", "🤬 حظر الكلمات")}
+  <div class="card"><h3>👥 الاستثناءات</h3><label>أعضاء مستثنيين (ID)</label>${listEd(g, "exceptions_users", "ID العضو")}<label>روابط مسموحة</label>${listEd(g, "exceptions_links", "رابط")}</div>
+  <div class="card"><h3>🔐 أقفال الوسائط</h3>${AL.locks.map(([k, n]) => line(n, sw2((G.locks || {})[k], `lock('${g}','${k}')`))).join("")}</div>
+  <div class="card grid"><button class="btn s" onclick="go({f:()=>copyView('${g}')})">📤 انسخ الإعدادات دي لجروب تاني</button>
+    <button class="btn d" onclick="leaveG('${g}')">🚪 إخراج البوت من الجروب</button></div>`;
+  $("m").innerHTML = h;
+}
+async function lock(g, k) { const L = Object.assign({}, AL.groups[g].locks || {}); L[k] = !L[k]; await gset(g, "locks", L); }
+let CP = [];
+function copyView(g) {
+  $("ttl").textContent = "📤 نسخ الإعدادات";
+  let h = `<div class="card"><div class="muted">هتتنسخ إعدادات «${esc(AL.groups[g].title)}» للجروبات اللي هتختارها:</div>`;
+  for (const d in AL.groups) if (d !== g) h += line(esc(AL.groups[d].title || d), sw2(CP.includes(d), `CP=CP.includes('${d}')?CP.filter(x=>x!=='${d}'):CP.concat(['${d}']);render()`));
+  $("m").innerHTML = h + `</div><button class="btn" style="width:100%" onclick="doCopy('${g}')">✅ انسخ (${CP.length})</button>`;
+}
+async function doCopy(g) { if (!CP.length || !confirm("الإعدادات الحالية في الجروبات دي هتتمسح وتتبدل. متأكد؟")) return; await call("gact", {op: "copy", gid: g, to: CP}); CP = []; await loadAll(); goBack(); toast("✅ اتنسخت"); }
+async function leaveG(g) { if (!confirm("البوت هيخرج من الجروب ده. متأكد؟")) return; await call("gact", {op: "leave", gid: g}); await loadAll(); goBack(); toast("✅ خرج"); }
+
+// ---------- القنوات ----------
+function chList() {
+  $("ttl").textContent = "📢 القنوات";
+  let h = `<div class="card list">`;
+  for (const c in AL.channels) h += `<div class="it" onclick="go({f:()=>chView('${c}')})"><span class="ic">📢</span><span class="nm">${esc(AL.channels[c].title || c)}</span><span class="ct">‹</span></div>`;
+  $("m").innerHTML = h + (Object.keys(AL.channels).length ? "" : `<div class="center muted">ضيف البوت أدمن في قناة وهتظهر هنا</div>`) + `</div>`;
+}
+async function cset(c, k, v) { AL.channels[c][k] = v; await setv(["channels", c, k], v); render(); }
+function chView(c) {
+  const C = AL.channels[c];
+  $("ttl").textContent = C.title || c;
+  $("m").innerHTML = `<div class="card"><h3>🔘 زرار تحت كل بوست</h3>${line("زرار القناة تلقائي", sw2(C.auto_button, `cset('${c}','auto_button',${!C.auto_button})`))}
+    <label>لينك القناة</label><div class="row"><input id="cl" value="${esc(C.channel_link)}"><button class="btn sm" onclick="cset('${c}','channel_link',$('cl').value.trim())">💾</button></div>
+    ${line("حذف الفورورد وإعادة نشره بالأزرار", sw2(C.repost_forwards, `cset('${c}','repost_forwards',${!C.repost_forwards})`))}
+    <label>أزرار إضافية</label>${btnsEd(["channels", c, "extra_buttons"], C.extra_buttons || [])}</div>`;
+}
+
+// ---------- دليل الطالب ----------
+const WH = {all: "🌍 الكل", groups: "👥 الجروبات بس", private: "👤 الخاص بس"};
+function pName(pid) { const p = AL.pagesRaw[pid]; return p ? (p.text || pid).split("\n")[0].slice(0, 35) : pid; }
+function guideView() {
+  $("ttl").textContent = "🎓 دليل الطالب والردود";
+  let h = `<div class="card"><h3>زرار الدليل في /start</h3>${line("التشغيل", sw2(AL.guide.on, `gdSet('guide_on',${!AL.guide.on})`))}
+    <div class="row"><input id="gt" value="${esc(AL.guide.text)}"><button class="btn sm" onclick="gdSet('guide_text',$('gt').value)">💾</button></div></div>
+  <div class="card"><h3>💡 الكلمات المفتاحية</h3><div class="list">`;
+  AL.triggers.forEach(t => h += `<div class="it" onclick="go({f:()=>trigView('${t.id}')})"><span class="nm">${t.on === false ? "⏸️ " : ""}${esc(t.keywords.join("، "))}<div class="muted">→ ${esc(pName(t.page))} · ${WH[t.where || "all"]}</div></span><span class="ct">‹</span></div>`);
+  h += `</div><button class="btn s" style="width:100%;margin-top:8px" onclick="go({f:()=>trigView(null)})">➕ كلمة جديدة</button></div>
+  <div class="card"><h3>📄 الصفحات (${Object.keys(AL.pagesRaw).length})</h3><div class="muted">النصوص والأزرار بتتعدل من الرئيسية ← ✏️ تعديل الصفحة</div><br>
+    <div class="row"><button class="btn s" onclick="tab='home';edit=true;stack=[];render()">✏️ افتح الدليل للتعديل</button><button class="btn s" onclick="newPage()">➕ صفحة جديدة</button></div></div>`;
+  $("m").innerHTML = h;
+}
+async function gdSet(k, v) { await setv(["answers", k], v); AL.guide[k === "guide_on" ? "on" : "text"] = v; render(); }
+function trigView(id) {
+  const t = id ? AL.triggers.find(x => x.id === id) : {keywords: [], page: "p_words", where: "all", on: true};
+  $("ttl").textContent = id ? "تعديل كلمة" : "كلمة جديدة";
+  $("m").innerHTML = `<div class="card"><label>الكلمات (افصل بينهم بفاصلة)</label><input id="tk" value="${esc(t.keywords.join("، "))}">
+    <label>بترد بصفحة</label><select id="tp">${Object.keys(AL.pagesRaw).map(p => `<option value="${p}" ${p === t.page ? "selected" : ""}>${esc(pName(p))}</option>`).join("")}</select>
+    <label>تشتغل فين</label><select id="tw">${Object.entries(WH).map(([k, v]) => `<option value="${k}" ${k === (t.where || "all") ? "selected" : ""}>${v}</option>`).join("")}</select>
+    ${id ? line("شغالة", `<input type="checkbox" id="ton" ${t.on !== false ? "checked" : ""} style="width:auto">`) : ""}<br>
+    <div class="row"><button class="btn" onclick="trigSave(${J(id)})">💾 احفظ</button>${id ? `<button class="btn d" onclick="trigDel('${id}')">🗑 حذف</button>` : ""}</div></div>`;
+}
+async function trigSave(id) {
+  const kw = $("tk").value.split(/[,،]/).map(x => x.trim()).filter(Boolean); if (!kw.length) return;
+  await call("trig", id ? {op: "upd", id, keywords: kw, page: $("tp").value, where: $("tw").value, on: $("ton").checked} : {op: "add", kw, page: $("tp").value, where: $("tw").value});
+  await loadAll(); goBack(); toast("✅ اتحفظ");
+}
+async function trigDel(id) { if (!confirm("تحذف الكلمة؟")) return; await call("trig", {op: "del", id}); await loadAll(); goBack(); }
+async function newPage() {
+  const t = prompt("نص الصفحة الجديدة:"); if (!t) return;
+  const from = confirm("تحط زرار ليها في الصفحة الرئيسية للدليل؟") ? "p_words" : null;
+  const btn = from ? prompt("اسم الزرار:", "📄 " + t.split("\n")[0].slice(0, 25)) : null;
+  await call("page_new", {text: t, from, btn}); await loadAll(); S.pages = (await call("init")).pages; render(); toast("✅ اتعملت");
+}
+
+// ---------- مراجعة الكتب ----------
+function revView() {
+  $("ttl").textContent = "📚 مراجعة الكتب";
+  const R = AL.review, ids = Object.keys(R).sort((a, b) => a - b);
+  let h = `<div class="card"><div class="muted">الكتب الجديدة بتوصل هنا لما تبعتها للبوت (#src + الملف). اختار الفرقة والمجموعات والمادة واعتمد.</div></div>`;
+  ids.forEach(id => {
+    const it = R[id]; it.year = it.year || AL.years[0]; it.groups = it.groups || [];
+    h += `<div class="card"><h3>📄 ${esc(it.name)}</h3>
+      <label>الفرقة</label><select onchange="AL.review['${id}'].year=this.value;AL.review['${id}'].groups=[];render()">${AL.years.map(y => `<option ${y === it.year ? "selected" : ""}>${y}</option>`).join("")}</select>
+      <label>المجموعات</label><div>${AL.glist[it.year].map(g => `<span class="chip" style="cursor:pointer;${it.groups.includes(g) ? "background:var(--acc);color:var(--acctx)" : ""}" onclick="rvG('${id}','${g}')">${it.groups.includes(g) ? "✅" : "⬜"} ${g}</span>`).join("")}</div>
+      <label>المادة</label><input id="rs_${id}" list="sl_${id}" value="${esc(it.subject || "")}"><datalist id="sl_${id}">${(AL.subjects[it.year] || []).map(s => `<option value="${esc(s)}">`).join("")}</datalist><br><br>
+      <div class="row"><button class="btn g" onclick="rvOk('${id}')">✅ اعتمد</button><button class="btn s sm" onclick="rv('${id}','show')">👁️</button><button class="btn s sm" onclick="rv('${id}','skip')">⏭️</button><button class="btn d sm" onclick="rv('${id}','del')">🗑</button></div></div>`;
+  });
+  if (!ids.length) h += `<div class="card center muted">مفيش كتب مستنية مراجعة 🎉</div>`;
+  h += `<div class="card"><label>كابشن ملفات المكتبة</label><div class="row"><input id="lcap" value="${esc(AL.lib_caption)}"><button class="btn sm" onclick="setv(['library','caption'],$('lcap').value).then(()=>toast('✅'))">💾</button></div></div>`;
+  $("m").innerHTML = h;
+}
+function rvG(id, g) { const it = AL.review[id]; it.groups = it.groups.includes(g) ? it.groups.filter(x => x !== g) : it.groups.concat([g]); render(); }
+async function rv(id, op) { if (op === "del" && !confirm("تحذف الكتاب من المراجعة؟")) return; await call("rev", {id, op}); if (op === "show") return toast("✅ اتبعتلك في الشات");
+  delete AL.review[id]; render(); }
+async function rvOk(id) {
+  const it = AL.review[id], subject = $("rs_" + id).value.trim();
+  if (!it.groups.length || !subject) return toast("اختار المجموعات واكتب المادة");
+  toast("⏳ بيتضاف..."); const r = await call("rev", {id, op: "ok", year: it.year, groups: it.groups, subject});
+  S.lib = r.lib; delete AL.review[id]; render(); toast("✅ اتضاف للمكتبة");
+}
+
+// ---------- الاشتراك الإجباري ----------
 function fsView() {
   $("ttl").textContent = "🔒 الاشتراك الإجباري";
-  let h = `<div class="card"><h3>القنوات المطلوبة (${A.fs.list.length})</h3>`;
+  let h = `<div class="card">${line("التشغيل", sw2(A.tg.fs, "tgl('fs')"))}<h3 style="margin-top:10px">القنوات المطلوبة (${A.fs.list.length})</h3>`;
   A.fs.list.forEach(u => h += `<span class="chip">@${esc(u)} <i onclick="fsOp('rm','${esc(u)}')">✕</i></span>`);
-  h += `<div class="muted" style="margin-top:8px">القايمة بتتسحب تلقائي من قنوات البوت. ✕ تشيل القناة من الإجباري.</div></div>
+  h += `<div class="muted" style="margin-top:8px">القايمة بتتسحب تلقائي من قنوات البوت. ✕ تشيل القناة.</div></div>
   <div class="card"><label>إضافة قناة</label><div class="row"><input id="fa" placeholder="@channel"><button class="btn sm" onclick="fsOp('add',$('fa').value)">➕</button></div>
   <label>لينك فولدر (اشتراك بضغطة واحدة)</label><div class="row"><input id="ff" value="${esc(A.fs.folder)}" placeholder="https://t.me/addlist/..."><button class="btn sm" onclick="fsOp('folder',$('ff').value)">💾</button></div></div>`;
   $("m").innerHTML = h;
 }
 async function fsOp(op, u) { await call("fs", {op, u}); A = await call("adm"); render(); toast("✅ تم"); }
+
+// ---------- رسالة /start ----------
+function startView() {
+  $("ttl").textContent = "💬 رسالة /start";
+  $("m").innerHTML = `<div class="card"><label>النص ({name} = اسم المستخدم)</label><textarea id="st" style="min-height:220px">${esc(AL.welcome.text)}</textarea>
+    <button class="btn" style="width:100%;margin-top:6px" onclick="setv(['welcome','text'],$('st').value).then(()=>{AL.welcome.text=$('st').value;toast('✅ اتحفظ')})">💾 احفظ</button></div>
+    <div class="card"><h3>الأزرار</h3>${btnsEd(["welcome", "buttons"], AL.welcome.buttons || [])}
+    <div class="muted" style="margin-top:6px">أزرار الدليل والمكتبة والمترجم والتطبيق بتظهر لوحدها</div></div>`;
+}
+
+// ---------- المحظورين والأدمنز ----------
+function idList(title, key, field) {
+  const L = AL[field];
+  $("ttl").textContent = title;
+  $("m").innerHTML = `<div class="card list">${L.map((x, i) => `<div class="it"><span class="nm">🆔 ${esc(x)}</span><button class="btn d sm" onclick="idDel('${key}','${field}',${i})">✕</button></div>`).join("") || `<div class="center muted">مفيش حد</div>`}</div>
+   <div class="card"><div class="row"><input id="nid" placeholder="ID" inputmode="numeric"><button class="btn sm" onclick="idAdd('${key}','${field}')">➕</button></div></div>`;
+}
+const banView = () => idList("🚫 المحظورين", "banned_users", "banned");
+const admsView = () => idList("👮 الأدمنز", "sub_admins", "admins");
+async function idAdd(key, f) { const v = $("nid").value.trim(); if (!/^\d+$/.test(v)) return toast("اكتب ID أرقام"); const L = AL[f].concat([v]); await setv([key], L); AL[f] = L; render(); }
+async function idDel(key, f, i) { const L = AL[f].slice(); L.splice(i, 1); await setv([key], L); AL[f] = L; render(); }
 
 load();
 </script>
