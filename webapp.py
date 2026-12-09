@@ -96,6 +96,7 @@ async def handle(app, body):
     admin = core.is_admin(uid, data)
 
     if act == "init":
+        core.logger.info(f"webapp init uid={uid} admin={admin}")
         import extras
         if extras.register(type("U", (), {"id": uid, "first_name": user.get("first_name", ""),
                                           "last_name": user.get("last_name"), "username": user.get("username"),
