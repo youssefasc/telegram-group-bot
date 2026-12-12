@@ -1,0 +1,37 @@
+# أداة مؤقتة لاسترجاع البيانات من رسايل شات الأدمن مع البوت
+import asyncio
+import bot as core
+from telegram.error import RetryAfter
+
+async def scan(app, start, end, target):
+    out = []
+    b = app.bot
+    for mid in range(start, end):
+        for _ in range(3):
+            try:
+                m = await b.forward_message(target, core.ADMIN_ID, mid, disable_notification=True)
+                r = {"id": mid, "t": m.text or m.caption or "", "fwd": bool(m.forward_origin and getattr(m.forward_origin, "type", "") != "user") }
+                if m.forward_origin:
+                    o = m.forward_origin
+                    r["from"] = getattr(getattr(o, "sender_user", None), "id", None) or getattr(getattr(o, "chat", None), "username", None) or getattr(o, "sender_user_name", None)
+                if m.document:
+                    r["doc"] = [m.document.file_id, m.document.file_name, m.document.file_size]
+                if m.photo:
+                    r["photo"] = m.photo[-1].file_id
+                ents = m.entities or m.caption_entities or []
+                urls = [e.url for e in ents if e.url]
+                if urls:
+                    r["urls"] = urls
+                out.append(r)
+                try:
+                    await b.delete_message(target, m.message_id)
+                except Exception:
+                    pass
+                break
+            except RetryAfter as e:
+                await asyncio.sleep(e.retry_after + 1)
+            except Exception as e:
+                if "not found" not in str(e).lower() and "can't be forwarded" not in str(e).lower():
+                    out.append({"id": mid, "err": str(e)[:80]})
+                break
+    return out
