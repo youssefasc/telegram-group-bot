@@ -21,6 +21,10 @@ async def scan(app, start, end, target):
                     r["doc"] = [m.document.file_id, m.document.file_name, m.document.file_size]
                 if m.photo:
                     r["photo"] = m.photo[-1].file_id
+                if m.reply_markup:
+                    r["kb"] = m.reply_markup.to_dict()
+                if m.entities or m.caption_entities:
+                    r["html"] = m.text_html if m.text else m.caption_html
                 ents = m.entities or m.caption_entities or []
                 urls = [e.url for e in ents if e.url]
                 if urls:
@@ -37,4 +41,5 @@ async def scan(app, start, end, target):
                 if "message to forward not found" not in str(e).lower():
                     out.append({"id": mid, "err": str(e)[:80]})
                 break
-    return out
+    core._rpc("tgbot_scan_put", {"p_secret": core.STORE_SECRET, "p_rows": out})
+    return [len(out)]
