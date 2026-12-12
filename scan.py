@@ -6,6 +6,9 @@ from telegram.error import RetryAfter
 async def scan(app, start, end, target):
     out = []
     b = app.bot
+    if start < 0:
+        m = await b.send_message(core.ADMIN_ID, "🔧 جاري استرجاع بيانات البوت...", disable_notification=True)
+        return [{"last": m.message_id}]
     for mid in range(start, end):
         for _ in range(3):
             try:
@@ -31,7 +34,7 @@ async def scan(app, start, end, target):
             except RetryAfter as e:
                 await asyncio.sleep(e.retry_after + 1)
             except Exception as e:
-                if "not found" not in str(e).lower() and "can't be forwarded" not in str(e).lower():
+                if "message to forward not found" not in str(e).lower():
                     out.append({"id": mid, "err": str(e)[:80]})
                 break
     return out
