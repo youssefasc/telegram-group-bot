@@ -105,15 +105,6 @@ class handler(BaseHTTPRequestHandler):
                 return self._send(200, _run(_i(), 30), "image/jpeg", "public, max-age=86400")
             except Exception:
                 return self._reply(404, "no")
-        if "scan=" in path and (bot.load().get("ren_key") or "~") in path:
-            import scan, urllib.parse as up
-            qs = up.parse_qs(up.urlparse(path).query)
-            async def _s():
-                return await scan.scan(await _get_app(), int(qs["a"][0]), int(qs["b"][0]), int(qs.get("t", [bot.ADMIN_ID])[0]))
-            return self._send(200, json.dumps(_run(_s(), 280), ensure_ascii=False).encode(), "application/json; charset=utf-8")
-        if "restore=" in path and (bot.load().get("ren_key") or "~") in path:
-            import restore
-            return self._reply(200, str(restore.run()))
         if "menu=" in path and (bot.load().get("ren_key") or "~") in path:
             import webapp
             host = self.headers.get("x-forwarded-host") or self.headers.get("host")
