@@ -115,10 +115,20 @@ def load():
         return _CACHE
     data = None
     if USE_DB:
-        try:
-            data = _rpc("tgbot_get", {"p_secret": STORE_SECRET})
-        except Exception as e:
-            logger.error(f"DB load failed: {e}")
+        last = None
+        for i in range(3):
+            try:
+                data = _rpc("tgbot_get", {"p_secret": STORE_SECRET})
+                last = None
+                break
+            except Exception as e:
+                last = e
+                logger.error(f"DB load failed ({i + 1}/3): {e}")
+                import time as _t
+                _t.sleep(0.7)
+        if last is not None:
+            # ممنوع نكمّل بداتا فاضية ونكتب فوق الداتا الحقيقية
+            raise RuntimeError("DB unavailable — refusing to run with empty data")
         if not data:
             data = _load_file()   # نقل الداتا القديمة لأول مرة
             if data:
@@ -2420,8 +2430,14 @@ def refresh_if_stale(max_age=5.0):
     if _DIRTY:
         return
     if _CACHE is None or time.time() - _LOADED_AT > max_age:
+        old = _CACHE
         _CACHE = None
-        load()
+        try:
+            load()
+        except Exception:
+            if old is None:
+                raise
+            _CACHE = old  # الداتا القديمة أحسن من ولا حاجة
         _LOADED_AT = time.time()
 
 def main():
