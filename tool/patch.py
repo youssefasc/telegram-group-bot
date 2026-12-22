@@ -38,3 +38,9 @@ if f:
         ("google_app_id", "app_id"), ("google_api_key", "api_key"), ("gcm_defaultSenderId", "sender_id"), ("project_id", "project_id")))
     open(R + "raw/keep.xml", "w").write('<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@string/google_app_id,@string/google_api_key,@string/gcm_defaultSenderId,@string/project_id"/>')
 open(R + "values/folcu.xml", "w").write(f"<resources>{x}</resources>")
+
+# فحص lint بيقع لوحده في نسخة أدوات أندرويد الحالية، ومش بيأثر على التطبيق
+g = glob.glob("android/app/build.gradle*")[0]
+s = open(g).read()
+s = s.replace("android {", "android {\n    lint {\n        checkReleaseBuilds = false\n    }", 1)
+open(g, "w").write(s)
