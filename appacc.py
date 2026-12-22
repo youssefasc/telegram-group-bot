@@ -41,6 +41,12 @@ def weak(pin):
     return len(set(pin)) == 1 or pin in "0123456789" or pin in "9876543210"
 
 
+def name_of(s):
+    s = re.sub(r"[^\w\s.'-]|[\d_]", "", str(s or ""))
+    s = re.sub(r"\s+", " ", s).strip()[:40]
+    return s if len(s) >= 2 else ""
+
+
 def _mac(kind, s):
     return hmac.new(core.STORE_SECRET.encode(), f"{kind}:{s}".encode(), hashlib.sha256).hexdigest()
 
@@ -61,7 +67,7 @@ def account(body, ip):
             y, g = _place(body)
             if not y:
                 return {"e": "year"}
-            p.update(year=y, grp=g)
+            p.update(year=y, grp=g, name=name_of(body.get("name")))
         if act == "reset":
             p["code"] = _mac("code", ph + str(body.get("code") or "").translate(_DIGITS).strip())
         r = db(act, **p)
@@ -74,7 +80,7 @@ def account(body, ip):
             y, g = _place(body)
             if not y:
                 return {"e": "year"}
-            p.update(year=y, grp=g)
+            p.update(year=y, grp=g, name=name_of(body.get("name")))
         return db(act, **p)
     return {"e": "act"}
 

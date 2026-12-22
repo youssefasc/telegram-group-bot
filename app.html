@@ -503,8 +503,8 @@ async function accView(q = "", del = "") {
   const R = await call("acc", {q, del}), s = R.s, d = x => new Date(x).toLocaleDateString("ar-EG");
   $("m").innerHTML = `<div class="card"><div class="stats"><div class="stat"><b>${s.n}</b><span>مسجل</span></div><div class="stat"><b>${s.today}</b><span>جديد اليوم</span></div>
     <div class="stat"><b>${s.week}</b><span>نشط في الأسبوع</span></div></div><div class="muted" style="margin-top:8px">${Object.keys(R.y).map(y => `${esc(R.y[y])}: ${s.years[y] || 0}`).join(" · ")}</div></div>
-  <div class="card"><label>بحث برقم التليفون</label><input id="acq" inputmode="numeric" value="${esc(q)}"><br><br><button class="btn sm" onclick="accView($('acq').value)">🔍 بحث</button></div>
-  <div class="card">${R.l.map(u => line(`<span dir="ltr">${esc(u.phone)}</span><br><small class="muted">${esc(R.y[u.year])} ${esc(u.grp)} · سجل ${d(u.created)} · آخر دخول ${d(u.seen)}</small>`, `<button class="btn s sm" onclick="accDel(this,'${esc(u.phone)}')">🗑</button>`)).join("") || '<div class="muted">مفيش حسابات</div>'}</div>`;
+  <div class="card"><label>بحث بالاسم أو رقم التليفون</label><input id="acq" value="${esc(q)}"><br><br><button class="btn sm" onclick="accView($('acq').value)">🔍 بحث</button></div>
+  <div class="card">${R.l.map(u => line(`${u.name ? `<b>${esc(u.name)}</b><br>` : ""}<span dir="ltr">${esc(u.phone)}</span><br><small class="muted">${esc(R.y[u.year])} ${esc(u.grp)} · سجل ${d(u.created)} · آخر دخول ${d(u.seen)}</small>`, `<button class="btn s sm" onclick="accDel(this,'${esc(u.phone)}')">🗑</button>`)).join("") || '<div class="muted">مفيش حسابات</div>'}</div>`;
 }
 function accDel(b, p) { if (b.dataset.s) return accView("", p); b.dataset.s = 1; b.textContent = "متأكد؟"; }
 function cleanView() {
