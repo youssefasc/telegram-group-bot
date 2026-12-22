@@ -608,19 +608,6 @@ class AccountScreen extends StatelessWidget {
                 nav.popUntil((r) => r.isFirst);
                 store.signOut();
               }),
-          RowTile(
-              icon: Icons.delete_outline,
-              title: 'احذف حسابي',
-              onTap: () async {
-                final nav = Navigator.of(context), m = ScaffoldMessenger.of(context);
-                if (!await _sure(context, 'تحذف حسابك؟', 'رقمك وبياناتك هيتمسحوا من عندنا نهائي.', 'احذف')) return;
-                final e = await store.deleteAccount();
-                if (e != null) {
-                  m.showSnackBar(SnackBar(content: Text(e)));
-                } else {
-                  nav.popUntil((r) => r.isFirst);
-                }
-              }),
         ]),
       ]),
     );

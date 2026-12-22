@@ -388,17 +388,6 @@ class Store extends ChangeNotifier {
     await _acc({'a': 'out', 'token': t});
   }
 
-  /// حذف الحساب نهائي من السيرفر.
-  Future<String?> deleteAccount() async {
-    final r = await _acc({'a': 'del', 'token': token});
-    if (r['e'] != null && r['e'] != 'auth') return accError(r);
-    phone = name = '';
-    _p.remove('phone');
-    _p.remove('name');
-    _drop();
-    return null;
-  }
-
   // ---------- المكتبة ----------
   int countBooks(String id) {
     final n = lib[id];
