@@ -72,7 +72,12 @@ def public(data):
                 if b.get("url"):
                     if "{bot}" in b["url"]:
                         continue
-                    it["u"] = b["url"]
+                    # منشورات اتعملها صفحة جوه التطبيق بدل ما تفتح تيليجرام
+                    inside = data.get("app_urls", {}).get(b["url"])
+                    if inside in answers.get(data)["pages"]:
+                        it["p"] = inside
+                    else:
+                        it["u"] = b["url"]
                 elif b.get("page"):
                     it["p"] = b["page"]
                 elif b.get("photo"):
