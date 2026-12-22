@@ -2,7 +2,7 @@
 """🧹 منع سبام رسايل البوت في الجروبات.
 - نفس الملف/الجدول ميتبعتش تاني طول ما هو لسه موجود (WINDOW)، والعضو بيشوف تنبيه بس.
 - لو اتطلب تاني بعد كده: القديم يتمسح والجديد يتبعت.
-- العضو الواحد ليه ملف واحد في الجروب: اللي يطلبه بعده بيمسح اللي قبله.
+- العضو الواحد ليه آخر 3 ملفات في الجروب (أ، ب، ج مع بعض)، والرابع بيمسح الأقدم.
 - كل رد في جروب بيتمسح بعد مدة (minutes) وتحته عداد تنازلي. المواعيد في جدول tgbot.timers،
   وقاعدة البيانات بتنادي على /api?tick=1 لما يبقى في حاجة ميعادها جه (شوف tick).
 الحالة في data["bot_msgs"][gid] = {key: {"ids", "by", "at"}} (بره إعدادات الجروب عشان متتنسخش معاها)."""
@@ -10,6 +10,7 @@ import time
 
 import bot as core
 
+PER_USER = 3
 KEEP = 47 * 3600      # البوت مايقدرش يمسح رسالة عدى عليها 48 ساعة
 
 
@@ -271,12 +272,12 @@ def recent(data, chat_id, key):
 
 
 async def claim(bot, data, chat_id, key, user_id):
-    """يحجز المكان قبل الإرسال، ويمسح النسخة القديمة + آخر ملف طلبه نفس العضو."""
+    """يحجز المكان قبل الإرسال، ويمسح النسخة القديمة + الزيادة عن آخر PER_USER ملفات لنفس العضو."""
     slots = _slots(data, chat_id)
-    old = []
-    for k in list(slots):
-        if k == key or (k.startswith("f:") and slots[k].get("by") == user_id):
-            old += slots.pop(k)["ids"]
+    old = slots.pop(key, {}).get("ids", [])
+    mine = sorted((k for k in slots if k.startswith("f:") and slots[k].get("by") == user_id), key=lambda k: slots[k]["at"])
+    for k in mine[:max(0, len(mine) - (PER_USER - 1))]:
+        old += slots.pop(k)["ids"]
     slots[key] = {"ids": [], "by": user_id, "at": time.time()}
     _write(data)
     await _delete(bot, chat_id, old)

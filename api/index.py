@@ -110,7 +110,11 @@ class handler(BaseHTTPRequestHandler):
             try:
                 async def _i():
                     return await webapp.image(await _get_app(), fid)
-                return self._send(200, _run(_i(), 30), "image/jpeg", "public, max-age=86400")
+                raw = _run(_i(), 30)
+                if "b64=1" in path:
+                    import base64
+                    return self._reply(200, base64.b64encode(raw).decode())
+                return self._send(200, raw, "image/jpeg", "public, max-age=86400")
             except Exception:
                 return self._reply(404, "no")
         if "menu=" in path and (bot.load().get("ren_key") or "~") in path:
