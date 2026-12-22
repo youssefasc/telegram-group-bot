@@ -59,6 +59,9 @@ async def _process(payload):
             else:
                 states.pop(uid, None)
             bot.save(data)
+        if bot.is_admin(int(uid), data):
+            import appnote
+            await appnote.ask_admins(app.bot, data)
     bot.flush()
 
 
@@ -110,6 +113,19 @@ class handler(BaseHTTPRequestHandler):
                     bot.logger.warning(f"resolve files: {e}")
             return self._send(200, json.dumps(webapp.public(bot.load()), ensure_ascii=False).encode(),
                               "application/json; charset=utf-8", "public, max-age=60, s-maxage=60")
+        if "fcmcfg=1" in path:  # القيم العامة اللي بتتحط جوه التطبيق وقت البناء (مش سرية)
+            import appnote
+            try:
+                return self._send(200, json.dumps(appnote.firebase("fcm_app") or {}).encode(), "application/json", "no-store")
+            except Exception:
+                return self._reply(500, "err")
+        if "ni=" in path:  # صورة إشعار
+            import appnote, base64, urllib.parse as up
+            try:
+                r = appnote.db("img", id=int(up.parse_qs(up.urlparse(path).query)["ni"][0]))
+                return self._send(200, base64.b64decode(r["b"]), "image/jpeg", "public, max-age=604800, s-maxage=604800")
+            except Exception:
+                return self._reply(404, "no")
         if "gf=" in path:  # ملف من صفحات الدليل
             import appacc, mimetypes, urllib.parse as up
             q = {k: v[0] for k, v in up.parse_qs(up.urlparse(path).query).items()}
@@ -184,9 +200,19 @@ class handler(BaseHTTPRequestHandler):
         if "acc=1" in (self.path or ""):
             import appacc
             try:
-                raw = self.rfile.read(min(int(self.headers.get("content-length") or 0), 4096))
+                raw = self.rfile.read(min(int(self.headers.get("content-length") or 0), 4_400_000))
                 ip = self.headers.get("x-real-ip") or self.headers.get("x-forwarded-for") or ""
-                res = appacc.account(json.loads(raw), ip)
+                body = json.loads(raw)
+                if body.get("a") in ("sug", "tr"):
+                    bot.refresh_if_stale()
+                if body.get("a") == "sug":
+                    import appnote
+
+                    async def _s():
+                        return await appnote.suggest((await _get_app()).bot, body)
+                    res = _run(_s(), 60)
+                else:
+                    res = appacc.account(body, ip)
             except Exception as e:
                 bot.logger.error(f"account failed: {type(e).__name__} {e}")
                 res = {"e": "server"}
@@ -200,6 +226,15 @@ class handler(BaseHTTPRequestHandler):
             bot.refresh_if_stale()
             if q["bk"] == "todo":
                 return self._reply(200, "\n".join(appacc.todo(bot.load())))
+            if q["bk"] == "end":  # خلص نقل الكتب: لو فيه جديد اسأل الأدمن على إشعار
+                import appnote
+
+                async def _e():
+                    appacc.books(True)
+                    await appnote.ask_admins((await _get_app()).bot, bot.load(), books=True)
+                    bot.flush()
+                _run(_e(), 100)
+                return self._reply(200, "ok")
             if q["bk"] == "done":
                 appacc.db("books", add=json.loads(body))
                 return self._reply(200, "ok")
@@ -215,6 +250,9 @@ class handler(BaseHTTPRequestHandler):
             try:
                 async def _w():
                     res = await webapp.handle(await _get_app(), body)
+                    if body.get("a") in ("page", "set", "page_new"):
+                        import appnote
+                        await appnote.ask_admins((await _get_app()).bot, bot.load())
                     bot.flush()
                     return res
                 res = _run(_w(), 280)

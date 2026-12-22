@@ -98,7 +98,7 @@ def public(data):
                 rows.append(line)
         pages[pid] = {"text": p.get("text", ""), "rows": rows}
     import appacc
-    return {"v": 1, "pages": pages, "lib": appacc.public_lib(data)}
+    return {"v": 1, "tr": data.get("translate_on", True), "pages": pages, "lib": appacc.public_lib(data)}
 
 
 def _lib(data):
@@ -221,6 +221,10 @@ async def handle(app, body):
                 "groups": groups, "fs": {"list": forcesub.channels(data), "extra": fs.get("extra", []),
                                          "excluded": fs.get("excluded", []), "folder": fs.get("folder", "")},
                 "posts": {k: (p.get("text") or p["type"])[:60] for k, p in posts._posts(data).items()}}
+
+    if act == "anote":  # إشعارات التطبيق ورسايل الطلاب
+        import appnote
+        return await appnote.panel(body, core.is_owner(uid))
 
     if act == "acc":  # حسابات تطبيق الأندرويد
         import appacc, re

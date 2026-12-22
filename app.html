@@ -272,7 +272,7 @@ async function admView() {
     ${sec("👥 المجموعات", "grpList")}${sec("📢 القنوات", "chList")}
     ${sec("🎓 دليل الطالب والردود", "guideView")}${sec(`📚 مراجعة الكتب ${nrev ? `(${nrev} جديد)` : ""}`, "revView")}
     ${sec("✏️ تعديل المكتبة", "libEdit")}${sec("🔒 الاشتراك الإجباري", "fsView")}
-    ${sec("📱 حسابات التطبيق", "accView")}${sec("🧹 مسح رسايل الجروبات", "cleanView")}${sec("💬 رسالة /start", "startView")}${sec("🚫 المحظورين", "banView")}
+    ${sec("📱 حسابات التطبيق", "accView")}${sec("🔔 إشعارات التطبيق", "noteView")}${sec("📩 رسايل الطلاب من التطبيق", "inboxView")}${sec("🧹 مسح رسايل الجروبات", "cleanView")}${sec("💬 رسالة /start", "startView")}${sec("🚫 المحظورين", "banView")}
     ${AL.owner ? sec("👮 الأدمنز", "admsView") : ""}</div>`;
 }
 async function tgl(k) { hap(); await call("toggle", {k}); if (stack.length) { A = await call("adm"); render(); } else admView(); }
@@ -504,6 +504,63 @@ function fsView() {
 async function fsOp(op, u) { await call("fs", {op, u}); A = await call("adm"); render(); toast("✅ تم"); }
 
 // ---------- مسح رسايل الجروبات ----------
+// ---------- إشعارات تطبيق الأندرويد ----------
+let NT = {};
+const ntWho = (n, y) => !n.year ? "كل الطلاب" : (n.year == 5 ? "" : "الفرقة ") + y[n.year] + (n.grp ? ` · مجموعة ${n.grp}` : "");
+async function noteView(extra = {op: "list"}) {
+  $("ttl").textContent = "🔔 إشعارات التطبيق";
+  $("m").innerHTML = '<div class="sp"></div>';
+  const R = await call("anote", extra); NT.R = R;
+  const to = `${NT.year || 0}|${NT.grp || ""}`, opts = [["0|", "🌍 كل الطلاب"]];
+  Object.keys(R.y).forEach(y => { const n = ntWho({year: +y}, R.y); opts.push([y + "|", n]); if (y < 5) (y == 4 ? ["أ", "ب"] : ["أ", "ب", "ج"]).forEach(g => opts.push([y + "|" + g, `${n} · مجموعة ${g}`])); });
+  const link = (NT.go || "").startsWith("http");
+  $("m").innerHTML = `${R.msg ? `<div class="card txt">${esc(R.msg)}</div>` : ""}
+  <div class="card"><h3>${NT.id ? "✏️ تعديل المسودة" : "➕ إشعار جديد"}</h3><label>العنوان</label><input id="nt" maxlength="100" value="${esc(NT.title)}">
+    <label>الكلام</label><textarea id="nb" maxlength="1000">${esc(NT.body)}</textarea>
+    <label>لمين</label><select id="nw">${opts.map(o => `<option value="${o[0]}" ${o[0] === to ? "selected" : ""}>${esc(o[1])}</option>`).join("")}</select>
+    <label>لما الطالب يضغط يفتح</label><select id="ng" onchange="$('nl').style.display=this.value==='link'?'':'none'">${Object.keys(R.go).map(k => `<option value="${k}" ${k === (NT.go || "") ? "selected" : ""}>${esc(R.go[k])}</option>`).join("")}<option value="link" ${link ? "selected" : ""}>🔗 لينك</option></select>
+    <input id="nl" dir="ltr" placeholder="https://" style="margin-top:8px;${link ? "" : "display:none"}" value="${link ? esc(NT.go) : ""}">
+    <label>صورة (اختياري)</label><input type="file" accept="image/*" onchange="ntImg(this)"><div id="ni" class="muted">${NT.img || NT.hasImg ? "✅ فيه صورة" : ""}</div><br>
+    <button class="btn" style="width:100%" onclick="ntSend(this)">📨 ابعت</button><br><br>
+    <div class="row"><button class="btn s" onclick="ntSave(false)">💾 احفظه مسودة</button>${NT.id ? `<button class="btn s" onclick="NT={};noteView()">إلغاء</button>` : ""}</div></div>
+  <div class="card"><h3>🗂 آخر الإشعارات</h3>${R.l.map(n => line(`<b>${esc(n.title)}</b><br><small class="muted">${n.sent ? "✅ " + new Date(n.sent).toLocaleString("ar-EG", {dateStyle: "short", timeStyle: "short"}) : "📝 مسودة"} · ${esc(ntWho(n, R.y))}</small>`,
+    `<span style="display:flex;gap:6px">${n.sent ? "" : `<button class="btn sm" onclick="ntEdit(${n.id})">فتح</button>`}<button class="btn s sm" onclick="ntDel(this,${n.id})">🗑</button></span>`)).join("") || '<div class="muted">لسه مفيش</div>'}</div>
+  <div class="card"><h3>${R.fcm ? "🟢 Firebase مربوط" : "🟠 ربط Firebase"}</h3><div class="muted">${R.fcm ? "الإشعارات بتوصل على شاشة الموبايل. لو غيرت المشروع ارفع الملفين من جديد." : "من غيره الإشعارات بتظهر في الجرس جوه التطبيق بس. ارفع الملفين اللي نزلتهم من Firebase."}</div>
+    ${R.owner ? `<label>1. ملف google-services.json</label><input type="file" id="f1"><label>2. ملف المفتاح (Service account)</label><input type="file" id="f2"><br><br><button class="btn s" style="width:100%" onclick="ntFcm()">🔗 اربط</button>` : '<div class="muted">الربط من حساب المالك بس.</div>'}</div>`;
+}
+function ntRead() { const [y, g] = $("nw").value.split("|"); let go = $("ng").value; if (go === "link") go = $("nl").value.trim();
+  Object.assign(NT, {title: $("nt").value.trim(), body: $("nb").value.trim(), year: +y, grp: g, go}); return NT; }
+function ntSave(send) {
+  const n = ntRead(); if (!n.title) return toast("اكتب العنوان");
+  if ($("ng").value === "link" && !/^https?:\/\/\S+$/.test(n.go)) return toast("اللينك لازم يبدأ بـ https://");
+  const b = {op: "save", send, title: n.title, body: n.body, year: n.year, grp: n.grp, go: n.go}; if (n.id) b.id = n.id; if (n.img) b.img = n.img;
+  NT = {}; return noteView(b);
+}
+function ntSend(b) { if (b.dataset.s) return ntSave(true); ntRead(); if (!NT.title) return toast("اكتب العنوان"); b.dataset.s = 1; b.textContent = `هيتبعت لـ: ${ntWho(NT, NT.R.y)}. اضغط تاني للتأكيد`; }
+function ntEdit(id) { const n = NT.R.l.find(x => x.id === id); NT = {id, title: n.title, body: n.body, year: n.year, grp: n.grp, go: n.go, hasImg: n.img}; noteView(); scrollTo(0, 0); }
+function ntDel(b, id) { if (b.dataset.s) return noteView({op: "del", id}); b.dataset.s = 1; b.textContent = "متأكد؟"; }
+function ntImg(i) {
+  const f = i.files[0]; if (!f) return; const im = new Image();
+  im.onload = () => { const k = Math.min(1, 1024 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k;
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); NT.img = c.toDataURL("image/jpeg", .8).split(",")[1]; $("ni").textContent = "✅ الصورة جاهزة"; };
+  im.onerror = () => toast("الصورة دي مش مدعومة"); im.src = URL.createObjectURL(f);
+}
+async function ntFcm() {
+  const a = $("f1").files[0], b = $("f2").files[0]; if (!a || !b) return toast("اختار الملفين");
+  noteView({op: "fcm", f1: await a.text(), f2: await b.text()});
+}
+async function inboxView() {
+  $("ttl").textContent = "📩 رسايل الطلاب";
+  $("m").innerHTML = '<div class="sp"></div>';
+  const R = await call("anote", {op: "inbox"});
+  $("m").innerHTML = `<div class="card list">${R.l.map(u => `<div class="it" onclick="go({f:()=>threadView('${esc(u.phone)}')})"><span class="nm"><b>${esc(u.name || u.phone)}</b> ${u.a ? "" : "🔵"}<div class="muted">${esc(ntWho(u, R.y))}<br>${u.a ? "↩️ " : ""}${esc(u.t.slice(0, 70))}</div></span><span class="ct">‹</span></div>`).join("") || '<div class="muted">لسه مفيش رسايل</div>'}</div>`;
+}
+async function threadView(phone, text) {
+  $("ttl").textContent = phone;
+  const R = await call("anote", text ? {op: "reply", phone, text} : {op: "thread", phone}); if (R.msg) toast(R.msg);
+  $("m").innerHTML = `<div class="card">${R.l.map(m => `<div style="margin:6px 0;padding:10px 12px;border-radius:12px;background:var(--bg2);${m.a ? "margin-right:30px" : "margin-left:30px"}"><small class="muted">${m.a ? "الإدارة" : "الطالب"}</small><div class="txt">${esc(m.t)}</div></div>`).join("")}</div>
+  <div class="card"><textarea id="rp" placeholder="اكتب ردك..."></textarea><br><br><button class="btn" style="width:100%" onclick="const t=$('rp').value.trim();if(t)threadView('${esc(phone)}',t)">📨 ابعت الرد</button></div>`;
+}
 async function accView(q = "", del = "", act = "") {
   $("ttl").textContent = "📱 حسابات التطبيق";
   const R = await call("acc", {q, del, act}), s = R.s, d = x => new Date(x).toLocaleDateString("ar-EG");

@@ -398,7 +398,7 @@ def admin_home_kb(data):
         [M("🔒 الاشتراك الإجباري", "afs"), M("📚 مكتبة الكتب", "alib:root")],
         [M("📢 القنوات", "admin_channels"), M("👥 المجموعات", "admin_groups")],
         [M("📝 صانع المنشورات", "pm:home"), M("🧹 مسح رسايل الجروبات", "acl")],
-        [M("📱 حسابات التطبيق", "aac")],
+        [M("📱 حسابات التطبيق", "aac"), M("🔔 إشعارات التطبيق", "anp:home")],
         [M("🚫 المحظورون", "admin_banned"), M("👮 الأدمنز", "admin_admins")],
         [T("🌐 الترجمة", data.get("translate_on", True), "admin_tg_tr"),
          T("🔔 إشعار عضو جديد", data.get("notify_new", True), "admin_tg_nn")],
@@ -2363,6 +2363,9 @@ def build_app():
     app.add_handler(CommandHandler("start", appacc.on_start, filters=filters.ChatType.PRIVATE), group=-12)
     app.add_handler(MessageHandler(filters.ChatType.PRIVATE & filters.CONTACT, appacc.on_contact), group=-12)
     app.add_handler(CallbackQueryHandler(appacc.admin_cb, pattern=r"^aac"))
+    import appnote
+    app.add_handler(CallbackQueryHandler(appnote.admin_cb, pattern=r"^(anp|anr):"))
+    app.add_handler(MessageHandler(filters.ChatType.PRIVATE & ~filters.COMMAND, appnote.on_message), group=-13)
     app.add_handler(TypeHandler(Update, forcesub.gate), group=-10)
     app.add_handler(MessageHandler(filters.TEXT, extras.on_text), group=-5)
     app.add_handler(MessageHandler(filters.PHOTO | filters.VOICE | filters.AUDIO | filters.VIDEO_NOTE | filters.Document.IMAGE, extras.on_media), group=-6)

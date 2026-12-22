@@ -53,6 +53,9 @@ def _mac(kind, s):
 
 def account(body, ip):
     act = body.get("a")
+    if act in ("notes", "msgs", "tr"):
+        import appnote
+        return appnote.student(body)
     if act in ("reg", "login", "reset"):
         ph, pin = phone_of(body.get("phone")), pin_of(body.get("pin"))
         if not ph:
