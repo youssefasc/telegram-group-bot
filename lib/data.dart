@@ -120,14 +120,17 @@ class Note {
   String get image => '$api?ni=$id';
 }
 
+String _n(int n, String one, String two, String few) =>
+    'من ${n == 1 ? one : n == 2 ? two : n <= 10 ? '$n $few' : '$n $one'}';
+
 /// «من 5 دقايق»، «امبارح»، أو التاريخ.
 String ago(DateTime t) {
   final d = DateTime.now().difference(t);
   if (d.inMinutes < 1) return 'دلوقتي';
-  if (d.inMinutes < 60) return 'من ${d.inMinutes} دقيقة';
-  if (d.inHours < 24) return 'من ${d.inHours} ساعة';
+  if (d.inMinutes < 60) return _n(d.inMinutes, 'دقيقة', 'دقيقتين', 'دقايق');
+  if (d.inHours < 24) return _n(d.inHours, 'ساعة', 'ساعتين', 'ساعات');
   if (d.inDays == 1) return 'امبارح';
-  if (d.inDays < 7) return 'من ${d.inDays} أيام';
+  if (d.inDays < 7) return _n(d.inDays, 'يوم', 'يومين', 'أيام');
   return '${t.day}/${t.month}/${t.year}';
 }
 
