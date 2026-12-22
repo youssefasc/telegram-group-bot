@@ -225,6 +225,28 @@ def unresolved(data):
     return out
 
 
+async def _fetch_post(tg, f):
+    """منشور قناة: تحويل عادي، ولو البوت مش عضو فيها بنجرب نقراه كمنشور عام."""
+    try:
+        return await tg.forward_message(core.ADMIN_ID, f["chat"], f["msg"], disable_notification=True)
+    except Exception as e:
+        errs = [f"fwd {e}"]
+    try:
+        import renamer
+        pm = await (await renamer._client()).get_messages(str(f["chat"]).lstrip("@"), int(f["msg"]))
+        d = pm.document or pm.photo or pm.video
+        if d:
+            return await tg.send_document(core.ADMIN_ID, d.file_id, disable_notification=True)
+        errs.append(f"mt empty={pm.empty}")
+    except Exception as e:
+        errs.append(f"mt {type(e).__name__} {e}")
+    try:
+        return await tg.send_document(core.ADMIN_ID, f"https://t.me/{str(f['chat']).lstrip('@')}/{f['msg']}", disable_notification=True)
+    except Exception as e:
+        errs.append(f"url {e}")
+    raise RuntimeError(" | ".join(errs))
+
+
 async def resolve(tg, data):
     """بيعرف اسم الملف وحجمه: يبعته للأدمن من غير صوت ويمسحه في ساعتها."""
     import library
@@ -234,7 +256,7 @@ async def resolve(tg, data):
             if f.get("file_id"):
                 m = await library.send_file(tg, core.ADMIN_ID, f, None)
             else:
-                m = await tg.forward_message(core.ADMIN_ID, f["chat"], f["msg"], disable_notification=True)
+                m = await _fetch_post(tg, f)
             try:
                 await tg.delete_message(core.ADMIN_ID, m.message_id)
             except Exception:

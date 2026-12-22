@@ -174,6 +174,10 @@ async def handle(app, body):
             await answers._send_photos(ctx, uid, b, b.get("text", ""))
         elif b.get("file"):
             f = b["file"]
+            import appacc
+            got = data.get("app_files", {}).get(appacc.file_key(f)) or {}
+            if "file_id" not in f and got.get("fid"):
+                f = {"file_id": got["fid"], "type": "document", "name": b.get("text", "")}
             if "file_id" in f:
                 import library
                 await library.send_file(bot, uid, f, None)

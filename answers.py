@@ -398,6 +398,10 @@ async def callback(update, context):
                 body = b["text"] if n == 1 else f"{b['text']} ({n}/{n})"
             else:
                 f = b["file"]
+                import appacc
+                got = data.get("app_files", {}).get(appacc.file_key(f)) or {}
+                if "file_id" not in f and got.get("fid"):  # نسخة محفوظة، حتى لو البوت مش عضو في القناة
+                    f = {"file_id": got["fid"], "type": "document", "name": b["text"]}
                 if "file_id" in f:
                     import library
                     m = await library.send_file(context.bot, cid, f, foot.strip() or None)
