@@ -67,14 +67,14 @@ def account(body, ip):
             y, g = _place(body)
             if not y:
                 return {"e": "year"}
-            p.update(year=y, grp=g, name=name_of(body.get("name")))
+            p.update(year=y, grp=g, name=name_of(body.get("name")), v=secrets.token_urlsafe(16))
         if act == "reset":
             p["code"] = _mac("code", ph + str(body.get("code") or "").translate(_DIGITS).strip())
         r = db(act, **p)
         if "e" not in r:
             r["token"] = tok
         return r
-    if act in ("me", "upd", "out", "del"):
+    if act in ("me", "upd", "out", "del", "check"):
         p = {"h": _mac("s", str(body.get("token") or ""))}
         if act == "upd":
             y, g = _place(body)
@@ -94,16 +94,30 @@ def _place(b):
     return (y, "" if y == 5 else g) if y in YEARS else (0, "")
 
 
-# ==================== نسيت الـ PIN: البوت بيتأكد إن الرقم بتاعك ====================
+# ==================== تأكيد الرقم ونسيت الـ PIN: البوت بياخد الرقم من تيليجرام نفسه ====================
 async def on_start(update, context):
-    if not context.args or context.args[0] != "pin":
+    arg = (context.args or [""])[0]
+    if arg != "pin" and not arg.startswith("v_"):
         return
+    import asyncio
+    import extras
     from telegram import KeyboardButton, ReplyKeyboardMarkup
     from telegram.ext import ApplicationHandlerStop
-    await update.message.reply_text(
-        "🔑 نسيت الـ PIN بتاع تطبيق الكلية؟\n\nاضغط الزرار اللي تحت عشان أتأكد إن الرقم بتاعك، وهبعتلك كود تكتبه في التطبيق.",
-        reply_markup=ReplyKeyboardMarkup([[KeyboardButton("📱 شارك رقمي", request_contact=True)]],
-                                         resize_keyboard=True, one_time_keyboard=True))
+    user, data = update.effective_user, core.load()
+    if extras.register(user, data):
+        core.save(data)
+        await extras.notify_new_user(context, user, data)
+    # لينك فاضي في حالة الـ PIN: بيفك أي تسجيل قديم مربوط بالشخص ده
+    r = await asyncio.to_thread(db, "vstart", tg=user.id, v=arg[2:] if arg != "pin" else "")
+    if arg == "pin":
+        t = "🔑 نسيت الـ PIN بتاع تطبيق الكلية؟\n\nاضغط الزرار اللي تحت عشان أتأكد إن الرقم بتاعك، وهبعتلك كود تكتبه في التطبيق."
+    elif "e" in r:
+        await update.message.reply_text("⏳ اللينك ده انتهى. ارجع للتطبيق وسجل من جديد.")
+        raise ApplicationHandlerStop
+    else:
+        t = f"📱 تأكيد رقمك في تطبيق الكلية\n\nالرقم اللي سجلت بيه: {r['phone']}\n\nلو إنت اللي بتسجل، اضغط «📱 شارك رقمي» تحت. لو مش إنت، متضغطش."
+    await update.message.reply_text(t, reply_markup=ReplyKeyboardMarkup(
+        [[KeyboardButton("📱 شارك رقمي", request_contact=True)]], resize_keyboard=True, one_time_keyboard=True))
     raise ApplicationHandlerStop
 
 
@@ -115,12 +129,20 @@ async def on_contact(update, context):
     from telegram import ReplyKeyboardRemove
     from telegram.ext import ApplicationHandlerStop
     ph = phone_of(c.phone_number)
-    code = f"{secrets.randbelow(10 ** 6):06d}"
-    r = await asyncio.to_thread(db, "code", phone=ph, code=_mac("code", ph + code)) if ph else {"e": "nouser"}
-    if "e" in r:
-        t = "مفيش حساب في التطبيق بالرقم اللي على تيليجرام بتاعك. افتح التطبيق واعمل حساب جديد."
+    v = await asyncio.to_thread(db, "vdone", tg=c.user_id, phone=ph)
+    if v.get("ok"):
+        t = "✅ رقمك اتأكد وحسابك اتفعل.\n\nارجع للتطبيق وهتلاقيه فتح لوحده."
+    elif v.get("e") == "mismatch":
+        t = f"❌ الرقم اللي كتبته في التطبيق ({v['phone']}) مش هو رقمك على تيليجرام.\n\nارجع للتطبيق وسجل بنفس رقم تيليجرام بتاعك."
+    elif v.get("e") == "exists":
+        t = "الرقم ده ليه حساب بالفعل. ارجع للتطبيق وادخل من «تسجيل الدخول»."
     else:
-        t = f"✅ الكود بتاعك: <code>{code}</code>\n\nاكتبه في التطبيق واعمل PIN جديد. الكود شغال 10 دقايق، ومتديهوش لحد."
+        code = f"{secrets.randbelow(10 ** 6):06d}"
+        r = await asyncio.to_thread(db, "code", phone=ph, code=_mac("code", ph + code)) if ph else {"e": "nouser"}
+        if "e" in r:
+            t = "مفيش حساب في التطبيق بالرقم اللي على تيليجرام بتاعك. افتح التطبيق واعمل حساب جديد."
+        else:
+            t = f"✅ الكود بتاعك: <code>{code}</code>\n\nاكتبه في التطبيق واعمل PIN جديد. الكود شغال 10 دقايق، ومتديهوش لحد."
     await update.message.reply_text(t, parse_mode="HTML", reply_markup=ReplyKeyboardRemove())
     raise ApplicationHandlerStop
 
@@ -134,9 +156,10 @@ async def admin_cb(update, context):
         return await q.answer("❌ مش مسموح", show_alert=True)
     await q.answer()
     s = await asyncio.to_thread(db, "stats")
-    t = (f"📱 *حسابات التطبيق*\n\nالمسجلين: {s['n']}\nجداد آخر 24 ساعة: {s['today']}\nفتحوا التطبيق آخر أسبوع: {s['week']}\n\n"
+    w = len(await asyncio.to_thread(db, "vlist"))
+    t = (f"📱 *حسابات التطبيق*\n\nالمسجلين: {s['n']}\nجداد آخر 24 ساعة: {s['today']}\nفتحوا التطبيق آخر أسبوع: {s['week']}\nمستنيين تأكيد الرقم: {w}\n\n"
          + "\n".join(f"{n}: {s['years'].get(str(y), 0)}" for y, n in YEARS.items())
-         + "\n\nللبحث عن طالب أو حذف حسابه: تطبيق البوت ← الإدارة ← حسابات التطبيق.")
+         + "\n\nللبحث عن طالب، أو حذف حسابه، أو تفعيله بنفسك: تطبيق البوت ← الإدارة ← حسابات التطبيق.")
     await core.safe_edit(q, t, KB([[B("🔄 تحديث", callback_data="aac")], [B("🔙 لوحة التحكم", callback_data="admin_home")]]))
 
 

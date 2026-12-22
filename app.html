@@ -498,14 +498,16 @@ function fsView() {
 async function fsOp(op, u) { await call("fs", {op, u}); A = await call("adm"); render(); toast("✅ تم"); }
 
 // ---------- مسح رسايل الجروبات ----------
-async function accView(q = "", del = "") {
+async function accView(q = "", del = "", act = "") {
   $("ttl").textContent = "📱 حسابات التطبيق";
-  const R = await call("acc", {q, del}), s = R.s, d = x => new Date(x).toLocaleDateString("ar-EG");
+  const R = await call("acc", {q, del, act}), s = R.s, d = x => new Date(x).toLocaleDateString("ar-EG");
   $("m").innerHTML = `<div class="card"><div class="stats"><div class="stat"><b>${s.n}</b><span>مسجل</span></div><div class="stat"><b>${s.today}</b><span>جديد اليوم</span></div>
     <div class="stat"><b>${s.week}</b><span>نشط في الأسبوع</span></div></div><div class="muted" style="margin-top:8px">${Object.keys(R.y).map(y => `${esc(R.y[y])}: ${s.years[y] || 0}`).join(" · ")}</div></div>
+  ${R.w.length ? `<div class="card"><h3>⏳ مستنيين تأكيد الرقم</h3><div class="muted">فعّل بنفسك بس لو متأكد إن الرقم بتاع الطالب.</div>${R.w.map(u => line(`${u.name ? `<b>${esc(u.name)}</b><br>` : ""}<span dir="ltr">${esc(u.phone)}</span><br><small class="muted">${esc(R.y[u.year])} ${esc(u.grp)}</small>`, `<button class="btn sm" onclick="accAct(this,'${esc(u.v)}')">تفعيل</button>`)).join("")}</div>` : ""}
   <div class="card"><label>بحث بالاسم أو رقم التليفون</label><input id="acq" value="${esc(q)}"><br><br><button class="btn sm" onclick="accView($('acq').value)">🔍 بحث</button></div>
   <div class="card">${R.l.map(u => line(`${u.name ? `<b>${esc(u.name)}</b><br>` : ""}<span dir="ltr">${esc(u.phone)}</span><br><small class="muted">${esc(R.y[u.year])} ${esc(u.grp)} · سجل ${d(u.created)} · آخر دخول ${d(u.seen)}</small>`, `<button class="btn s sm" onclick="accDel(this,'${esc(u.phone)}')">🗑</button>`)).join("") || '<div class="muted">مفيش حسابات</div>'}</div>`;
 }
+function accAct(b, v) { if (b.dataset.s) return accView("", "", v); b.dataset.s = 1; b.textContent = "متأكد؟"; }
 function accDel(b, p) { if (b.dataset.s) return accView("", p); b.dataset.s = 1; b.textContent = "متأكد؟"; }
 function cleanView() {
   $("ttl").textContent = "🧹 مسح رسايل الجروبات";

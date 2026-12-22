@@ -210,8 +210,10 @@ async def handle(app, body):
         import appacc, re
         if body.get("del"):
             await asyncio.to_thread(appacc.db, "adel", phone=body["del"])
+        if body.get("act"):
+            await asyncio.to_thread(appacc.db, "vact", v=body["act"])
         q = re.sub(r"[^\w ]", "", str(body.get("q") or "").translate(appacc._DIGITS)).strip()
-        return {"s": await asyncio.to_thread(appacc.db, "stats"), "l": await asyncio.to_thread(appacc.db, "list", q=q), "y": appacc.YEARS}
+        return {"s": await asyncio.to_thread(appacc.db, "stats"), "l": await asyncio.to_thread(appacc.db, "list", q=q), "w": await asyncio.to_thread(appacc.db, "vlist"), "y": appacc.YEARS}
 
     if act == "toggle":
         k = body["k"]
