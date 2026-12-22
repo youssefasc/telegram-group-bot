@@ -574,6 +574,9 @@ async def show_list(q, a):
     rows.insert(0, [B("📝 تعديل قايمة الكلمات (كل الصفحات)", callback_data="aansp:p_words")])
     rows.insert(1, [B(f"🎓 زرار /start: {a.get('guide_text', '🎓 دليل الطالب')}"[:40], callback_data="aans_gname"),
                     B("✅ ظاهر" if a.get("guide_on", True) else "❌ مخفي", callback_data="aans_gon")])
+    for pid in dict.fromkeys(core.load().get("app_urls", {}).values()):
+        if pid in a["pages"]:
+            rows.append([B(f"📱 صفحة في التطبيق: {a['pages'][pid]['text'].splitlines()[0]}"[:60], callback_data=f"aansp:{pid}")])
     rows.append([B("➕ رد جديد", callback_data="aans_new")])
     rows.append([B(f"الردود الذكية: {'✅ شغالة' if a.get('enabled', True) else '❌ متوقفة'}", callback_data="aans_toggle")])
     rows.append([B("🔙 لوحة التحكم", callback_data="admin_home")])

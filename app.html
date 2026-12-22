@@ -156,8 +156,13 @@ function photoView(v) {
   h += `</div><button class="btn" style="width:100%" onclick='sendPF(${J(v.pid)},${J(v.b)})'>📩 ابعتهولي في الشات</button>`;
   $("m").innerHTML = h;
 }
-async function edText(pid) {
-  const t = prompt("النص الجديد:", S.pages[pid].text); if (t === null) return;
+function edText(pid) {
+  // خانة بسطور: نافذة prompt بتضيع السطور
+  $("m").innerHTML = `<div class="card"><label>نص الصفحة</label><textarea id="ptx" rows="12" style="width:100%">${esc(S.pages[pid].text)}</textarea><br><br>
+    <div class="row"><button class="btn" onclick="svText('${pid}')">💾 حفظ</button><button class="btn s" onclick="render()">إلغاء</button></div></div>`;
+}
+async function svText(pid) {
+  const t = $("ptx").value.trim(); if (!t) return toast("النص فاضي");
   S.pages = (await call("page", {p: pid, op: "text", text: t})).pages; render(); toast("✅ اتحفظ");
 }
 async function edBtn(pid, b) {
@@ -433,6 +438,7 @@ function guideView() {
   h += `</div><button class="btn s" style="width:100%;margin-top:8px" onclick="go({f:()=>trigView(null)})">➕ كلمة جديدة</button></div>
   <div class="card"><h3>📄 الصفحات (${Object.keys(AL.pagesRaw).length})</h3><div class="muted">النصوص والأزرار بتتعدل من الرئيسية ← ✏️ تعديل الصفحة</div><br>
     <div class="row"><button class="btn s" onclick="tab='home';edit=true;stack=[];render()">✏️ افتح الدليل للتعديل</button><button class="btn s" onclick="newPage()">➕ صفحة جديدة</button></div></div>`;
+  if ((AL.appPages || []).length) h += `<div class="card"><h3>📱 صفحات تطبيق الأندرويد بس</h3><div class="muted">مش ظاهرة في البوت. اضغط عليها عشان تعدلها.</div><div class="list">` + AL.appPages.map(p => `<div class="it" onclick="tab='home';edit=true;stack=[{p:'${p}'}];render();scrollTo(0,0)"><span class="nm">${esc(pName(p))}</span><span class="ct">‹</span></div>`).join("") + `</div></div>`;
   $("m").innerHTML = h;
 }
 async function gdSet(k, v) { await setv(["answers", k], v); AL.guide[k === "guide_on" ? "on" : "text"] = v; render(); }

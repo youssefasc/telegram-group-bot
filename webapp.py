@@ -357,6 +357,7 @@ async def handle(app, body):
         return {"groups": groups, "channels": channels, "welcome": data.get("welcome", {}),
                 "banned": data.get("banned_users", []), "admins": data.get("sub_admins", []),
                 "owner": core.is_owner(uid), "triggers": a["triggers"], "pagesRaw": a["pages"],
+                "appPages": [p for p in dict.fromkeys(data.get("app_urls", {}).values()) if p in a["pages"]],
                 "guide": {"on": a.get("guide_on", True), "text": a.get("guide_text", "🎓 دليل الطالب")},
                 "posts": posts._posts(data), "review": review, "years": libreview.YEARS,
                 "subjects": {y: libreview.subjects(library_get(data), y) for y in libreview.YEARS},
