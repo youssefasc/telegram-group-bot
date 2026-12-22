@@ -59,6 +59,35 @@ def _pages(data):
     return out
 
 
+def public(data):
+    """بيانات تطبيق الأندرويد: صفحات الدليل والجداول بس، من غير أي بيانات مستخدمين أو إعدادات."""
+    import answers
+    pages = {}
+    for pid, p in answers.get(data)["pages"].items():
+        rows = []
+        for row in p.get("buttons", []):
+            line = []
+            for b in row:
+                it = {"t": b.get("text", "")}
+                if b.get("url"):
+                    if "{bot}" in b["url"]:
+                        continue
+                    it["u"] = b["url"]
+                elif b.get("page"):
+                    it["p"] = b["page"]
+                elif b.get("photo"):
+                    it["ph"] = [x for x in b["photo"] if x]
+                elif isinstance(b.get("file"), dict) and b["file"].get("chat"):
+                    it["u"] = f"https://t.me/{str(b['file']['chat']).lstrip('@')}/{b['file']['msg']}"
+                else:
+                    continue
+                line.append(it)
+            if line:
+                rows.append(line)
+        pages[pid] = {"text": p.get("text", ""), "rows": rows}
+    return {"v": 1, "pages": pages}
+
+
 def _lib(data):
     import library
     lib = library.get_lib(data)

@@ -85,6 +85,7 @@ class handler(BaseHTTPRequestHandler):
     def _send(self, code, body, ctype, cache=None):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
+        self.send_header("Access-Control-Allow-Origin", "*")
         if cache:
             self.send_header("Cache-Control", cache)
         self.end_headers()
@@ -96,6 +97,11 @@ class handler(BaseHTTPRequestHandler):
             root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
             with open(os.path.join(root, "app.html"), "rb") as f:
                 return self._send(200, f.read(), "text/html; charset=utf-8", "no-cache")
+        if "pub=1" in path:
+            import webapp
+            bot.refresh_if_stale()
+            return self._send(200, json.dumps(webapp.public(bot.load()), ensure_ascii=False).encode(),
+                              "application/json; charset=utf-8", "public, max-age=60, s-maxage=60")
         if "tick=1" in path:
             if not bot._rpc("tgbot_tick_ok", {"p_secret": bot.STORE_SECRET, "p_key": self.headers.get("x-tick") or ""}):
                 return self._reply(403, "no")
