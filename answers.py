@@ -226,6 +226,7 @@ def _cb(pid, chain):
 
 def match(a, text, chat_type):
     t = text.lower()
+    best, best_n = None, 0
     for tr in a["triggers"]:
         if not tr.get("on", True):
             continue
@@ -234,9 +235,10 @@ def match(a, text, chat_type):
             continue
         if w == "private" and chat_type != "private":
             continue
-        if any(k and k.lower() in t for k in tr["keywords"]):
-            return tr
-    return None
+        n = max((len(k) for k in tr["keywords"] if k and k.lower() in t), default=0)
+        if n > best_n:  # لو أكتر من كلمة موجودة، الأدق (الأطول) تكسب: «جدول الامتحانات» → الامتحانات
+            best, best_n = tr, n
+    return best
 
 
 # ==================== MESSAGE HOOK ====================
