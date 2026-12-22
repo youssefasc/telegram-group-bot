@@ -100,8 +100,35 @@ class handler(BaseHTTPRequestHandler):
         if "pub=1" in path:
             import webapp
             bot.refresh_if_stale()
+            import appacc
+            if appacc.unresolved(bot.load()):
+                try:
+                    async def _r():
+                        await appacc.resolve((await _get_app()).bot, bot.load())
+                    _run(_r(), 60)
+                except Exception as e:
+                    bot.logger.warning(f"resolve files: {e}")
             return self._send(200, json.dumps(webapp.public(bot.load()), ensure_ascii=False).encode(),
                               "application/json; charset=utf-8", "public, max-age=60, s-maxage=60")
+        if "gf=" in path:  # ملف من صفحات الدليل
+            import appacc, mimetypes, urllib.parse as up
+            q = {k: v[0] for k, v in up.parse_qs(up.urlparse(path).query).items()}
+            try:
+                async def _f():
+                    return await appacc.file_bytes((await _get_app()).bot, bot.load(), q["gf"])
+                raw, ext = _run(_f(), 60)
+            except Exception as e:
+                bot.logger.warning(f"guide file: {type(e).__name__}")
+                return self._reply(404, "no")
+            name = "".join(c for c in q.get("n", "") if c.isalnum() or c in " -_").strip()[:80] or "file"
+            self.send_response(200)
+            self.send_header("Content-Type", mimetypes.guess_type("x." + ext)[0] or "application/octet-stream")
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Content-Disposition", f"attachment; filename=\"file.{ext}\"; filename*=UTF-8''" + up.quote(f"{name}.{ext}"))
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Cache-Control", "public, max-age=3600, s-maxage=86400")
+            self.end_headers()
+            return self.wfile.write(raw)
         if "tick=1" in path:
             if not bot._rpc("tgbot_tick_ok", {"p_secret": bot.STORE_SECRET, "p_key": self.headers.get("x-tick") or ""}):
                 return self._reply(403, "no")

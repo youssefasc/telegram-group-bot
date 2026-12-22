@@ -199,6 +199,78 @@ def public_lib(data):
     return out
 
 
+# ---------- ملفات صفحات الدليل (قالب العسكرية وغيره): بتنزل جوه التطبيق ----------
+SMALL = 4 * 1024 * 1024   # أقل من كده بيتبعت من السيرفر على طول، والأكبر من GitHub
+
+
+def file_key(f):
+    return key_of(f["file_id"] if f.get("file_id") else f"{f.get('chat')}/{f.get('msg')}")
+
+
+def _page_files(data):
+    import answers
+    for p in answers.get(data)["pages"].values():
+        for row in p.get("buttons", []):
+            for b in row:
+                if isinstance(b.get("file"), dict) and (b["file"].get("file_id") or b["file"].get("chat")):
+                    yield b["file"]
+
+
+def unresolved(data):
+    have, out = data.get("app_files", {}), {}
+    for f in _page_files(data):
+        r = have.get(file_key(f))
+        if not r or time.time() - r.get("err", time.time()) > 3600:
+            out[file_key(f)] = f
+    return out
+
+
+async def resolve(tg, data):
+    """بيعرف اسم الملف وحجمه: يبعته للأدمن من غير صوت ويمسحه في ساعتها."""
+    import library
+    got = {}
+    for k, f in unresolved(data).items():
+        try:
+            if f.get("file_id"):
+                m = await library.send_file(tg, core.ADMIN_ID, f, None)
+            else:
+                m = await tg.forward_message(core.ADMIN_ID, f["chat"], f["msg"], disable_notification=True)
+            try:
+                await tg.delete_message(core.ADMIN_ID, m.message_id)
+            except Exception:
+                pass
+            a = m.effective_attachment
+            a = a[-1] if isinstance(a, (list, tuple)) else a
+            name = getattr(a, "file_name", None) or ""
+            ext = name.rsplit(".", 1)[-1].lower() if "." in name else \
+                {"photo": "jpg", "video": "mp4", "audio": "mp3", "voice": "ogg"}.get(f.get("type") or ("photo" if m.photo else ""), "")
+            if not ext:
+                ext = ((await tg.get_file(a.file_id)).file_path or "").rsplit(".", 1)[-1].lower()
+            got[k] = {"fid": a.file_id, "size": a.file_size, "ext": re.sub(r"[^a-z0-9]", "", ext)[:5] or "bin"}
+        except Exception as e:
+            core.logger.warning(f"app file {f.get('chat')}/{f.get('msg')}: {type(e).__name__} {e}")
+            got[k] = {"err": time.time()}
+    data = core.load()
+    data.setdefault("app_files", {}).update(got)
+    core.save(data)
+    core.flush()
+
+
+def public_file(data, f):
+    k = file_key(f)
+    r = data.get("app_files", {}).get(k) or {}
+    if not r.get("fid") or (r["size"] > SMALL and k not in books()):
+        return None
+    return {"k": k, "s": r["size"], "e": r["ext"], "api": r["size"] <= SMALL}
+
+
+async def file_bytes(tg, data, k):
+    r = data["app_files"][k]
+    if r["size"] > SMALL:
+        raise ValueError("big")
+    return bytes(await (await tg.get_file(r["fid"])).download_as_bytearray()), r["ext"]
+
+
 def oidc_ok(jwt):
     """توقيع GitHub Actions: بنقبل بس شغل الريبو ده على main، من غير أي مفاتيح سرية."""
     try:
@@ -232,14 +304,17 @@ def todo(data):
     for n in library.get_lib(data)["nodes"].values():
         for f in n.get("files", []):
             if f.get("file_id") and f.get("type", "document") == "document" and key_of(f["file_id"]) not in have:
-                out[key_of(f["file_id"])] = 1
-    return list(out)
+                out[key_of(f["file_id"])] = "pdf"
+    for k, r in data.get("app_files", {}).items():
+        if r.get("fid") and r["size"] > SMALL and k not in have:
+            out[k] = r["ext"]
+    return [f"{k}.{e}" for k, e in out.items()]
 
 
 async def part(data, k, i, n=4):
     """حتة من الكتاب (كل حتة 1 ميجا) عشان رد Vercel أقصاه 4.5 ميجا."""
     import library, renamer
-    fid = next(f["file_id"] for x in library.get_lib(data)["nodes"].values() for f in x.get("files", [])
+    fid = data.get("app_files", {}).get(k, {}).get("fid") or next(f["file_id"] for x in library.get_lib(data)["nodes"].values() for f in x.get("files", [])
                if f.get("file_id") and key_of(f["file_id"]) == k)
     cli, out = await renamer._client(), b""
     async for ch in cli.stream_media(fid, limit=n, offset=i):

@@ -77,8 +77,15 @@ def public(data):
                     it["p"] = b["page"]
                 elif b.get("photo"):
                     it["ph"] = [x for x in b["photo"] if x]
-                elif isinstance(b.get("file"), dict) and b["file"].get("chat"):
-                    it["u"] = f"https://t.me/{str(b['file']['chat']).lstrip('@')}/{b['file']['msg']}"
+                elif isinstance(b.get("file"), dict) and (b["file"].get("chat") or b["file"].get("file_id")):
+                    import appacc
+                    pf = appacc.public_file(data, b["file"])
+                    if b["file"].get("chat"):
+                        it["u"] = f"https://t.me/{str(b['file']['chat']).lstrip('@')}/{b['file']['msg']}"
+                    if pf:
+                        it["f"] = pf
+                    elif "u" not in it:
+                        continue
                 else:
                     continue
                 line.append(it)

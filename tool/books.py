@@ -28,24 +28,25 @@ print(len(todo), "books to copy", flush=True)
 if todo and subprocess.run(["gh", "release", "view", "books"], capture_output=True).returncode:
     subprocess.run(["gh", "release", "create", "books", "--title", "books", "--notes", "ملفات المكتبة", "--latest=false"], check=True)
 bad = 0
-for k in todo:
+for f_ in todo:
+    k, ext = f_.split(".")
     try:
         i, size = 0, 0
-        with open(f"{k}.pdf", "wb") as f:
+        with open(f_, "wb") as f:
             while True:
                 b = call(f"bk={k}&i={i}")
                 f.write(b); size += len(b); i += 4
                 if len(b) < 4 << 20:
                     break
-        if open(f"{k}.pdf", "rb").read(4) != b"%PDF":
+        if ext == "pdf" and open(f_, "rb").read(4) != b"%PDF":
             raise ValueError("not a pdf")
-        subprocess.run(["gh", "release", "upload", "books", f"{k}.pdf", "--clobber"], check=True)
+        subprocess.run(["gh", "release", "upload", "books", f_, "--clobber"], check=True)
         call("bk=done", json.dumps([[k, size]]).encode())
         print(k, size, flush=True)
     except Exception as e:
         bad += 1
         print("FAILED", k, e, flush=True)
     finally:
-        if os.path.exists(f"{k}.pdf"):
-            os.remove(f"{k}.pdf")
+        if os.path.exists(f_):
+            os.remove(f_)
 raise SystemExit(1 if bad else 0)
