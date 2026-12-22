@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'account.dart';
 import 'data.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -40,10 +41,9 @@ IconData iconFor(String s) {
 void openPage(BuildContext c, String id, String title) =>
     Navigator.of(c).push(MaterialPageRoute(builder: (_) => GuidePage(id: id, title: title)));
 
-// ==================== أول مرة: اختيار الفرقة والمجموعة ====================
+// ==================== تغيير الفرقة والمجموعة ====================
 class PickScreen extends StatefulWidget {
-  final bool first;
-  const PickScreen({super.key, this.first = false});
+  const PickScreen({super.key});
   @override
   State<PickScreen> createState() => _PickScreenState();
 }
@@ -57,101 +57,24 @@ class _PickScreenState extends State<PickScreen> {
     final groups = y == 0 ? const <String>[] : store.groupsOf(y);
     final ok = y != 0 && (groups.isEmpty || groups.contains(g));
     return Scaffold(
-      appBar: widget.first ? null : AppBar(title: const Text('الفرقة والمجموعة')),
+      appBar: AppBar(title: const Text('الفرقة والمجموعة')),
       body: SafeArea(
         child: Column(children: [
           Expanded(
             child: ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 20), children: [
-              if (widget.first) ...[
-                const SizedBox(height: 20),
-                Text('أهلاً بيك في\nكلية الحقوق',
-                    style: TextStyle(
-                        fontFamily: 'Messiri', fontWeight: FontWeight.w700, fontSize: 36, height: 1.25, color: p.ink)),
-                const SizedBox(height: 10),
-                Text('اختار فرقتك ومجموعتك مرة واحدة، وهتلاقي جدولك وقنواتك قدامك على طول.',
-                    style: TextStyle(fontSize: 15.5, height: 1.6, color: p.soft)),
-                const SizedBox(height: 24),
-              ],
-              for (var i = 1; i <= 5; i++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Material(
-                    color: y == i ? p.tint : p.card,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        side: BorderSide(color: y == i ? p.brass : p.line, width: y == i ? 1.6 : 1)),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () => setState(() {
-                        y = i;
-                        if (!store.groupsOf(i).contains(g)) g = '';
-                      }),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-                        child: Row(children: [
-                          Expanded(
-                              child: Text(yearNames[i],
-                                  style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: p.ink))),
-                          Icon(y == i ? Icons.radio_button_checked : Icons.radio_button_off,
-                              color: y == i ? p.brass : p.soft, size: 22),
-                        ]),
-                      ),
-                    ),
-                  ),
-                ),
-              if (groups.isNotEmpty) ...[
-                const SectionTitle('مجموعتك'),
-                Row(children: [
-                  for (final x in groups)
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Material(
-                          color: g == x ? p.brand : p.card,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              side: BorderSide(color: g == x ? p.brand : p.line)),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () => setState(() => g = x),
-                            child: SizedBox(
-                              height: 64,
-                              child: Center(
-                                  child: Text(x,
-                                      style: TextStyle(
-                                          fontSize: 24,
-                                          fontWeight: FontWeight.w700,
-                                          color: g == x ? p.onBrand : p.ink))),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ]),
-              ],
+              PlacePicker(year: y, group: g, onPick: (a, b) => setState(() => (y, g) = (a, b))),
             ]),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-            child: SizedBox(
-              width: double.infinity,
-              height: 54,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                    backgroundColor: p.brand,
-                    foregroundColor: p.onBrand,
-                    disabledBackgroundColor: p.line,
-                    disabledForegroundColor: p.soft,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    textStyle: const TextStyle(fontFamily: 'Plex', fontSize: 16.5, fontWeight: FontWeight.w700)),
-                onPressed: ok
-                    ? () {
-                        store.choose(y, groups.isEmpty ? '' : g);
-                        if (!widget.first) Navigator.of(context).pop();
-                      }
-                    : null,
-                child: Text(widget.first ? 'ابدأ' : 'احفظ'),
-              ),
+            child: BigButton(
+              text: 'احفظ',
+              onTap: ok
+                  ? () {
+                      store.choose(y, groups.isEmpty ? '' : g);
+                      Navigator.of(context).pop();
+                    }
+                  : null,
             ),
           ),
         ]),
@@ -191,6 +114,12 @@ class HomeTab extends StatelessWidget {
                   const Text('جامعة القاهرة',
                       style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: Color(0xFFE3C27A))),
                 ]),
+              ),
+              IconButton(
+                tooltip: 'حسابي',
+                color: p.onBrand,
+                icon: const Icon(Icons.person_outline),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AccountScreen())),
               ),
               IconButton(
                 tooltip: dark ? 'الوضع الفاتح' : 'الوضع الليلي',

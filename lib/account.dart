@@ -1,0 +1,413 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'data.dart';
+import 'theme.dart';
+import 'widgets.dart';
+
+const _bot = 'https://t.me/FOLCUbot?start=pin';
+
+/// ست خانات للـ PIN أو الكود، فوق حقل كتابة عادي مخفي.
+class PinField extends StatefulWidget {
+  final TextEditingController c;
+  final String label;
+  final bool hide;
+  final Widget? trailing;
+  final VoidCallback? onDone;
+  final FocusNode? focus;
+  const PinField(this.c, this.label, {super.key, this.hide = true, this.trailing, this.onDone, this.focus});
+  @override
+  State<PinField> createState() => _PinFieldState();
+}
+
+class _PinFieldState extends State<PinField> {
+  late final FocusNode _f = widget.focus ?? FocusNode();
+  void _r() => setState(() {});
+  @override
+  void initState() {
+    super.initState();
+    _f.addListener(_r);
+    widget.c.addListener(_r);
+  }
+
+  @override
+  void dispose() {
+    widget.c.removeListener(_r);
+    _f.removeListener(_r);
+    if (widget.focus == null) _f.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final t = widget.c.text;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _Label(widget.label, trailing: widget.trailing),
+      Stack(children: [
+        ExcludeSemantics(
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Row(children: [
+              for (var i = 0; i < 6; i++) ...[
+                if (i > 0) SizedBox(width: i == 3 ? 16 : 7),
+                Expanded(
+                  child: Container(
+                    height: 54,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: p.card,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                          color: _f.hasFocus && i == t.length.clamp(0, 5) ? p.brass : p.line,
+                          width: _f.hasFocus && i == t.length.clamp(0, 5) ? 2 : 1),
+                    ),
+                    child: i >= t.length
+                        ? null
+                        : widget.hide
+                            ? Container(
+                                width: 12, height: 12, decoration: BoxDecoration(shape: BoxShape.circle, color: p.ink))
+                            : Text(t[i], style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: p.ink)),
+                  ),
+                ),
+              ],
+            ]),
+          ),
+        ),
+        Positioned.fill(
+          child: Opacity(
+            opacity: 0,
+            alwaysIncludeSemantics: true,
+            child: Semantics(
+              label: widget.label,
+              child: TextField(
+                controller: widget.c,
+                focusNode: _f,
+                obscureText: widget.hide,
+                enableSuggestions: false,
+                autocorrect: false,
+                showCursor: false,
+                enableInteractiveSelection: false,
+                keyboardType: TextInputType.number,
+                inputFormatters: [_Digits(6)],
+                onChanged: (v) {
+                  if (v.length == 6) widget.onDone?.call();
+                },
+                expands: true,
+                maxLines: widget.hide ? 1 : null,
+                decoration: null,
+              ),
+            ),
+          ),
+        ),
+      ]),
+    ]);
+  }
+}
+
+class _Digits extends TextInputFormatter {
+  final int max;
+  _Digits(this.max);
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue a, TextEditingValue b) {
+    var t = digits(b.text);
+    if (t.length > max) t = t.substring(0, max);
+    return TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
+  }
+}
+
+class _Label extends StatelessWidget {
+  final String text;
+  final Widget? trailing;
+  const _Label(this.text, {this.trailing});
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 44,
+        child: Row(children: [
+          Expanded(
+              child: Text(text,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Pal.of(context).ink))),
+          if (trailing != null) trailing!,
+        ]),
+      );
+}
+
+// ==================== تسجيل الدخول / حساب جديد / نسيت الـ PIN ====================
+class AuthScreen extends StatefulWidget {
+  const AuthScreen({super.key});
+  @override
+  State<AuthScreen> createState() => _AuthScreenState();
+}
+
+class _AuthScreenState extends State<AuthScreen> {
+  // أول مرة على الموبايل: حساب جديد. لو كان داخل قبل كده: تسجيل دخول.
+  late String mode = store.phone.isEmpty ? 'reg' : 'login';
+  late final phone = TextEditingController(text: store.phone);
+  final pin = TextEditingController(), pin2 = TextEditingController(), code = TextEditingController();
+  final f1 = FocusNode(), f2 = FocusNode();
+  late int y = store.year;
+  late String g = store.group;
+  bool busy = false, show = false;
+  String? err;
+
+  @override
+  void dispose() {
+    for (final c in [phone, pin, pin2, code]) {
+      c.dispose();
+    }
+    f1.dispose();
+    f2.dispose();
+    super.dispose();
+  }
+
+  void go(String m) => setState(() {
+        mode = m;
+        err = null;
+        pin.clear();
+        pin2.clear();
+        code.clear();
+      });
+
+  Future<void> submit() async {
+    if (busy) return;
+    FocusScope.of(context).unfocus();
+    final ph = phoneOf(phone.text);
+    final e = ph == null
+        ? 'اكتب رقم موبايلك كامل، 11 رقم يبدأ بـ 01.'
+        : mode == 'reg' && (y == 0 || (store.groupsOf(y).isNotEmpty && g.isEmpty))
+            ? 'اختار فرقتك ومجموعتك.'
+            : mode == 'reset' && code.text.length != 6
+                ? 'اكتب الكود اللي البوت بعتهولك.'
+                : pin.text.length != 6
+                    ? 'الـ PIN لازم 6 أرقام.'
+                    : mode != 'login' && pin.text != pin2.text
+                        ? 'الـ PIN مش زي بعضه في المرتين.'
+                        : null;
+    if (e != null) return setState(() => err = e);
+    setState(() {
+      busy = true;
+      err = null;
+    });
+    final r = await store.sign(mode, {
+      'phone': ph,
+      'pin': pin.text,
+      if (mode == 'reg') ...{'year': y, 'grp': g},
+      if (mode == 'reset') 'code': code.text,
+    });
+    if (!mounted) return;
+    setState(() {
+      busy = false;
+      if (r != null) {
+        err = r.$2;
+        if (r.$1 == 'exists') {
+          mode = 'login';
+          pin2.clear();
+        }
+        if (r.$1 == 'pin') pin.clear();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final reg = mode == 'reg', reset = mode == 'reset';
+    final eye = IconButton(
+        tooltip: show ? 'اخفي الأرقام' : 'اظهر الأرقام',
+        icon: Icon(show ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 22, color: p.soft),
+        onPressed: () => setState(() => show = !show));
+    return Scaffold(
+      body: Column(children: [
+        Container(
+          width: double.infinity,
+          color: p.brand,
+          padding: EdgeInsets.fromLTRB(24, MediaQuery.of(context).padding.top + 26, 24, 24),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('كلية الحقوق',
+                style: TextStyle(
+                    fontFamily: 'Messiri', fontWeight: FontWeight.w700, fontSize: 34, height: 1.3, color: p.onBrand)),
+            const Text('جامعة القاهرة', style: TextStyle(fontSize: 15.5, color: Color(0xFFE3C27A))),
+          ]),
+        ),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.fromLTRB(20, 18, 20, 28), children: [
+            if (!reset)
+              SegmentedButton<String>(
+                showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  backgroundColor: p.card,
+                  foregroundColor: p.ink,
+                  selectedBackgroundColor: p.tint,
+                  selectedForegroundColor: p.ink,
+                  side: BorderSide(color: p.line),
+                  textStyle: const TextStyle(fontFamily: 'Plex', fontSize: 15, fontWeight: FontWeight.w600),
+                ),
+                segments: const [
+                  ButtonSegment(value: 'reg', label: Text('حساب جديد')),
+                  ButtonSegment(value: 'login', label: Text('تسجيل الدخول')),
+                ],
+                selected: {mode},
+                onSelectionChanged: (s) => go(s.first),
+              )
+            else ...[
+              Text('PIN جديد', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: p.ink)),
+              const SizedBox(height: 6),
+              Text('افتح البوت على تيليجرام واضغط «شارك رقمي». هيبعتلك كود من 6 أرقام تكتبه هنا.',
+                  style: TextStyle(fontSize: 15, height: 1.6, color: p.soft)),
+              const SizedBox(height: 14),
+              TileGroup([
+                RowTile(
+                    icon: Icons.send_outlined,
+                    title: 'هات الكود من البوت',
+                    external: true,
+                    onTap: () => open(context, _bot))
+              ]),
+            ],
+            const SizedBox(height: 10),
+            if (reg) ...[
+              const _Label('فرقتك'),
+              PlacePicker(year: y, group: g, onPick: (a, b) => setState(() => (y, g) = (a, b))),
+              const SizedBox(height: 10),
+            ],
+            const _Label('رقم الموبايل'),
+            TextField(
+              controller: phone,
+              keyboardType: TextInputType.phone,
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.left,
+              autofillHints: const [AutofillHints.telephoneNumber],
+              inputFormatters: [_Digits(14)],
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600, letterSpacing: 1, color: p.ink),
+              decoration: InputDecoration(
+                hintText: '01xxxxxxxxx',
+                hintTextDirection: TextDirection.ltr,
+                hintStyle: TextStyle(color: p.soft, fontWeight: FontWeight.w400),
+                filled: true,
+                fillColor: p.card,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+                enabledBorder:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.line)),
+                focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.brass, width: 2)),
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (reset) ...[
+              PinField(code, 'الكود', hide: false, onDone: f1.requestFocus),
+              const SizedBox(height: 10),
+            ],
+            PinField(pin, mode == 'login' ? 'الـ PIN' : 'اختار PIN من 6 أرقام',
+                key: const ValueKey('pin'),
+                focus: f1,
+                hide: !show,
+                trailing: eye,
+                onDone: mode == 'login' ? submit : f2.requestFocus),
+            if (mode != 'login') ...[
+              const SizedBox(height: 10),
+              PinField(pin2, 'اكتبه تاني', key: const ValueKey('pin2'), focus: f2, hide: !show),
+            ],
+            const SizedBox(height: 18),
+            if (err != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Icon(Icons.error_outline, size: 21, color: Theme.of(context).colorScheme.error),
+                    const SizedBox(width: 9),
+                    Expanded(
+                        child: Text(err!,
+                            style: TextStyle(
+                                fontSize: 14.5,
+                                height: 1.5,
+                                fontWeight: FontWeight.w600,
+                                color: Theme.of(context).colorScheme.error))),
+                  ]),
+                ),
+              ),
+            BigButton(
+                text: reg ? 'اعمل الحساب' : reset ? 'احفظ وادخل' : 'ادخل', busy: busy, onTap: submit),
+            const SizedBox(height: 6),
+            if (mode == 'login') TextButton(onPressed: () => go('reset'), child: const Text('نسيت الـ PIN؟')),
+            if (reset) TextButton(onPressed: () => go('login'), child: const Text('رجوع لتسجيل الدخول')),
+            if (reg)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text('بنحفظ رقمك وفرقتك بس عشان حسابك، وتقدر تمسحه من التطبيق في أي وقت.',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.5, color: p.soft)),
+              ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+// ==================== حسابي ====================
+class AccountScreen extends StatelessWidget {
+  const AccountScreen({super.key});
+
+  Future<bool> _sure(BuildContext c, String title, String body, String yes) async =>
+      await showDialog<bool>(
+        context: c,
+        builder: (c) => AlertDialog(
+          title: Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+          content: Text(body, style: const TextStyle(fontSize: 15, height: 1.6)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('رجوع')),
+            TextButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: Text(yes, style: TextStyle(color: Theme.of(c).colorScheme.error))),
+          ],
+        ),
+      ) ??
+      false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final u = store.until ?? DateTime.now();
+    return Scaffold(
+      appBar: AppBar(title: const Text('حسابي')),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
+        Panel(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(store.phone,
+                textDirection: TextDirection.ltr,
+                style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, letterSpacing: 1, color: p.ink)),
+            const SizedBox(height: 4),
+            Text(store.who, style: TextStyle(fontSize: 15, color: p.ink)),
+            const SizedBox(height: 4),
+            Text('هتفضل داخل لحد ${u.day}/${u.month}/${u.year}', style: TextStyle(fontSize: 13.5, color: p.soft)),
+          ]),
+        ),
+        const SizedBox(height: 14),
+        TileGroup([
+          RowTile(
+              icon: Icons.logout,
+              title: 'تسجيل الخروج',
+              onTap: () async {
+                final nav = Navigator.of(context);
+                if (!await _sure(context, 'تسجيل الخروج؟', 'هتحتاج رقمك والـ PIN عشان تدخل تاني.', 'اخرج')) return;
+                nav.popUntil((r) => r.isFirst);
+                store.signOut();
+              }),
+          RowTile(
+              icon: Icons.delete_outline,
+              title: 'احذف حسابي',
+              onTap: () async {
+                final nav = Navigator.of(context), m = ScaffoldMessenger.of(context);
+                if (!await _sure(context, 'تحذف حسابك؟', 'رقمك وبياناتك هيتمسحوا من عندنا نهائي.', 'احذف')) return;
+                final e = await store.deleteAccount();
+                if (e != null) {
+                  m.showSnackBar(SnackBar(content: Text(e)));
+                } else {
+                  nav.popUntil((r) => r.isFirst);
+                }
+              }),
+        ]),
+      ]),
+    );
+  }
+}

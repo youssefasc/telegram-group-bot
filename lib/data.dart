@@ -69,7 +69,57 @@ class PageData {
       ];
 }
 
+class Book {
+  final String name, key;
+  final int size;
+  Book(Map j)
+      : name = '${j['n'] ?? ''}',
+        key = '${j['k'] ?? ''}',
+        size = (j['s'] as num? ?? 0).toInt();
+  bool get here => key.isNotEmpty;
+  String get url => 'https://github.com/youssefasc/telegram-group-bot/releases/download/books/$key.pdf';
+  String get mb => '${(size / 1048576).toStringAsFixed(size < 10485760 ? 1 : 0)} ميجا';
+}
+
+class Node {
+  final String title;
+  final List<String> ch;
+  final List<Book> books;
+  Node(Map j)
+      : title = clean('${j['t'] ?? ''}'),
+        ch = [for (final x in (j['ch'] as List? ?? const [])) '$x'],
+        books = [for (final x in (j['f'] as List? ?? const [])) Book(x as Map)];
+}
+
 bool isTableRow(List<Btn> r) => r.length >= 3 && r.every((b) => b.url != null && b.url == r.first.url);
+
+String accError(Map r) => switch (r['e']) {
+      'net' => 'مفيش اتصال بالنت. اتأكد من النت وجرب تاني.',
+      'exists' => 'الرقم ده متسجل قبل كده. ادخل بيه من «تسجيل الدخول».',
+      'nouser' => 'مفيش حساب بالرقم ده. اعمل حساب جديد.',
+      'pin' => (r['left'] as num? ?? 9) <= 2 ? 'الـ PIN غلط. فاضلك ${r['left'] == 1 ? 'محاولة واحدة' : 'محاولتين'}.' : 'الـ PIN غلط.',
+      'locked' => 'محاولات كتير غلط. جرب تاني بعد ${r['min'] ?? 15} دقيقة.',
+      'weak' => 'الـ PIN ده سهل يتخمن. اختار أرقام مش ورا بعض ومش كلها زي بعض.',
+      'code' => 'الكود غلط.',
+      'nocode' => 'الكود انتهى. هات كود جديد من البوت.',
+      'phone' => 'رقم التليفون مش صح.',
+      'busy' => 'فيه تسجيلات كتير دلوقتي. جرب بعد شوية.',
+      _ => 'حصلت مشكلة عندنا. جرب تاني بعد شوية.',
+    };
+
+/// رقم موبايل مصري من 11 رقم، أو null.
+String? phoneOf(String s) {
+  var t = digits(s);
+  if (t.startsWith('0020')) t = t.substring(3);
+  if (t.startsWith('201')) t = '0${t.substring(2)}';
+  return RegExp(r'^01[0125]\d{8}$').hasMatch(t) ? t : null;
+}
+
+/// أرقام بس، والأرقام العربي بتتحول لإنجليزي.
+String digits(String s) => String.fromCharCodes([
+      for (final c in s.runes)
+        if (c >= 0x30 && c <= 0x39) c else if (c >= 0x660 && c <= 0x669) c - 0x630 else if (c >= 0x6F0 && c <= 0x6F9) c - 0x6C0
+    ]);
 
 class Office {
   final bool open;
@@ -80,6 +130,12 @@ class Office {
 class Store extends ChangeNotifier {
   late SharedPreferences _p;
   Map<String, PageData> pages = {};
+  Map<String, Node> lib = {};
+  String token = '', phone = '';
+  DateTime? until;
+
+  /// الجلسة شهر من آخر تسجيل دخول، وبتشتغل من غير نت لحد ما تخلص.
+  bool get signedIn => token.isNotEmpty && until != null && DateTime.now().isBefore(until!);
   bool ready = false, loading = false, offline = false;
   DateTime? updated;
   int year = 0;
@@ -90,6 +146,9 @@ class Store extends ChangeNotifier {
     _p = await SharedPreferences.getInstance();
     year = _p.getInt('year') ?? 0;
     group = _p.getString('group') ?? '';
+    token = _p.getString('token') ?? '';
+    phone = _p.getString('phone') ?? '';
+    until = DateTime.tryParse(_p.getString('until') ?? '');
     mode = ThemeMode.values[_p.getInt('mode') ?? 0];
     final c = _p.getString('data');
     if (c != null) {
@@ -100,12 +159,123 @@ class Store extends ChangeNotifier {
     }
     ready = true;
     notifyListeners();
-    await refresh();
+    await Future.wait([refresh(), _me()]);
   }
+
+  // ---------- الحساب ----------
+  /// بيرجع رد السيرفر، أو {'e': 'net'} لو مفيش نت.
+  Future<Map> _acc(Map<String, Object?> body) async {
+    try {
+      final r = await http.post(Uri.parse('$api?acc=1'), body: jsonEncode(body)).timeout(const Duration(seconds: 25));
+      return jsonDecode(utf8.decode(r.bodyBytes)) as Map;
+    } catch (_) {
+      return const {'e': 'net'};
+    }
+  }
+
+  /// a = reg أو login أو reset. بيرجع null لو تمام، أو رسالة الغلط.
+  Future<(String, String)?> sign(String a, Map<String, Object?> body) async {
+    final r = await _acc({'a': a, ...body});
+    if (r['e'] != null || r['token'] == null) return ('${r['e'] ?? 'server'}', accError(r));
+    token = '${r['token']}';
+    phone = '${r['phone']}';
+    until = DateTime.fromMillisecondsSinceEpoch((r['exp'] as num).toInt() * 1000);
+    await _p.setString('token', token);
+    await _p.setString('phone', phone);
+    await _p.setString('until', until!.toIso8601String());
+    _place(r);
+    notifyListeners();
+    return null;
+  }
+
+  void _place(Map r) {
+    year = (r['year'] as num).toInt();
+    group = '${r['grp'] ?? ''}';
+    _p.setInt('year', year);
+    _p.setString('group', group);
+  }
+
+  Future<void> _me() async {
+    if (!signedIn) return;
+    final r = await _acc({'a': 'me', 'token': token});
+    if (r['e'] == 'auth') return _drop();
+    if (r['e'] == null) {
+      _place(r);
+      notifyListeners();
+    }
+  }
+
+  void _drop() {
+    token = '';
+    until = null;
+    _p.remove('token');
+    _p.remove('until');
+    notifyListeners();
+  }
+
+  Future<void> signOut() async {
+    final t = token;
+    _drop();
+    await _acc({'a': 'out', 'token': t});
+  }
+
+  /// حذف الحساب نهائي من السيرفر.
+  Future<String?> deleteAccount() async {
+    final r = await _acc({'a': 'del', 'token': token});
+    if (r['e'] != null && r['e'] != 'auth') return accError(r);
+    phone = '';
+    _p.remove('phone');
+    _drop();
+    return null;
+  }
+
+  // ---------- المكتبة ----------
+  int countBooks(String id) {
+    final n = lib[id];
+    return n == null ? 0 : n.books.length + n.ch.fold(0, (a, c) => a + countBooks(c));
+  }
+
+  /// قسم مجموعة الطالب في المكتبة، ولو مش موجود قسم فرقته.
+  String? get myShelf {
+    for (final y in lib['root']?.ch ?? const <String>[]) {
+      if (yearOf(lib[y]?.title ?? '') != year) continue;
+      for (final g in lib[y]!.ch) {
+        if (norm(lib[g]?.title ?? '').endsWith(' ${norm(group)}') && group.isNotEmpty) return g;
+      }
+      return y;
+    }
+    return null;
+  }
+
+  /// بحث في كل الكتب من غير تكرار: الكتاب ومكانه.
+  List<(Book, String)> search(String q) {
+    final w = norm(q).toLowerCase().split(' ').where((x) => x.isNotEmpty).toList();
+    final out = <(Book, String)>[];
+    final seen = <String>{};
+    void walk(String id, List<String> path) {
+      final n = lib[id];
+      if (n == null) return;
+      final t = norm('${path.join(' ')} ${n.title}').toLowerCase();
+      for (final b in n.books) {
+        final all = '$t ${norm(b.name).toLowerCase()}';
+        if (w.every(all.contains) && (b.key.isEmpty || seen.add(b.key))) out.add((b, path.join(' · ')));
+      }
+      for (final c in n.ch) {
+        walk(c, id == 'root' ? path : [...path, n.title]);
+      }
+    }
+
+    walk('root', const []);
+    return out;
+  }
+
+  int lastPage(String k) => _p.getInt('pg_$k') ?? 1;
+  void savePage(String k, int n) => _p.setInt('pg_$k', n);
 
   void _parse(String s) {
     final j = jsonDecode(s) as Map;
     pages = {for (final e in (j['pages'] as Map).entries) '${e.key}': PageData(e.value as Map)};
+    lib = {for (final e in (j['lib'] as Map? ?? const {}).entries) '${e.key}': Node(e.value as Map)};
   }
 
   Future<void> refresh() async {
@@ -133,6 +303,7 @@ class Store extends ChangeNotifier {
     _p.setInt('year', y);
     _p.setString('group', g);
     notifyListeners();
+    if (signedIn) _acc({'a': 'upd', 'token': token, 'year': y, 'grp': g});
   }
 
   void toggleMode(bool darkNow) {

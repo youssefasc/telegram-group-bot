@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'account.dart';
 import 'data.dart';
+import 'library.dart';
 import 'screens.dart';
 import 'theme.dart';
 
@@ -64,7 +66,7 @@ class _RootState extends State<Root> {
               ),
             );
           }
-          if (store.year == 0) return const PickScreen(first: true);
+          if (!store.signedIn) return const AuthScreen();
           return Scaffold(
             body: switch (tab) {
               0 => HomeTab(toExams: () {
@@ -72,6 +74,7 @@ class _RootState extends State<Root> {
                   setState(() => tab = 1);
                 }),
               1 => TablesTab(key: ValueKey('${store.year}${store.group}'), exams: exams),
+              2 => const LibraryTab(),
               _ => const GuideTab(),
             },
             bottomNavigationBar: DecoratedBox(
@@ -87,7 +90,9 @@ class _RootState extends State<Root> {
                   NavigationDestination(
                       icon: Icon(Icons.calendar_month_outlined), selectedIcon: Icon(Icons.calendar_month), label: 'الجداول'),
                   NavigationDestination(
-                      icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'الدليل'),
+                      icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'المكتبة'),
+                  NavigationDestination(
+                      icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore), label: 'الدليل'),
                 ],
               ),
             ),

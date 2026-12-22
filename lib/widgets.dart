@@ -217,3 +217,82 @@ class Choices<T> extends StatelessWidget {
     );
   }
 }
+
+class BigButton extends StatelessWidget {
+  final String text;
+  final VoidCallback? onTap;
+  final bool busy;
+  const BigButton({super.key, required this.text, this.onTap, this.busy = false});
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return SizedBox(
+      width: double.infinity,
+      height: 54,
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+            backgroundColor: p.brand,
+            foregroundColor: p.onBrand,
+            disabledBackgroundColor: busy ? p.brand : p.line,
+            disabledForegroundColor: p.soft,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            textStyle: const TextStyle(fontFamily: 'Plex', fontSize: 16.5, fontWeight: FontWeight.w700)),
+        onPressed: busy ? null : onTap,
+        child: busy
+            ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: p.onBrand))
+            : Text(text),
+      ),
+    );
+  }
+}
+
+/// اختيار الفرقة، وبعدها المجموعة لو الفرقة فيها مجموعات.
+class PlacePicker extends StatelessWidget {
+  final int year;
+  final String group;
+  final void Function(int, String) onPick;
+  const PlacePicker({super.key, required this.year, required this.group, required this.onPick});
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final groups = year == 0 ? const <String>[] : store.groupsOf(year);
+    Widget cell(String t, bool on, VoidCallback f, {double size = 15.5}) => Semantics(
+          button: true,
+          selected: on,
+          child: Material(
+            color: on ? p.brand : p.card,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14), side: BorderSide(color: on ? p.brand : p.line)),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: f,
+              child: SizedBox(
+                height: 52,
+                child: Center(
+                    child: Text(t,
+                        style: TextStyle(
+                            fontSize: size, fontWeight: FontWeight.w600, color: on ? p.onBrand : p.ink))),
+              ),
+            ),
+          ),
+        );
+    Widget y(int i) => Expanded(
+        child: cell(yearNames[i], year == i, () => onPick(i, store.groupsOf(i).contains(group) ? group : '')));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [y(1), const SizedBox(width: 10), y(2)]),
+      const SizedBox(height: 10),
+      Row(children: [y(3), const SizedBox(width: 10), y(4)]),
+      const SizedBox(height: 10),
+      Row(children: [y(5)]),
+      if (groups.isNotEmpty) ...[
+        const SectionTitle('مجموعتك'),
+        Row(children: [
+          for (var i = 0; i < groups.length; i++) ...[
+            if (i > 0) const SizedBox(width: 10),
+            Expanded(child: cell(groups[i], group == groups[i], () => onPick(year, groups[i]), size: 21)),
+          ]
+        ]),
+      ],
+    ]);
+  }
+}
