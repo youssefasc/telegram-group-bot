@@ -37,7 +37,7 @@ jobs:
             rm -rf build/web/assets/packages/pdfrx/assets
             cp -r build/web/. out/
             flutter build apk --release --target-platform android-arm64
-            ls -la build/app/outputs/flutter-apk/
+            cp build/app/outputs/flutter-apk/app-release.apk out/folcu-test.apk
           } 2>&1 | tee build.log
       - name: Publish result
         if: always()
