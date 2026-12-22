@@ -101,6 +101,8 @@ String accError(Map r) => switch (r['e']) {
       'locked' => 'محاولات كتير غلط. جرب تاني بعد ${r['min'] ?? 15} دقيقة.',
       'weak' => 'الـ PIN ده سهل يتخمن. اختار أرقام مش ورا بعض ومش كلها زي بعض.',
       'code' => 'الكود غلط.',
+      'mismatch' => 'الرقم اللي كتبته مش رقمك على تيليجرام. اكتب نفس رقم تيليجرام.',
+      'gone' => 'التأكيد انتهى. سجل تاني.',
       'nocode' => 'الكود انتهى. هات كود جديد من البوت.',
       'phone' => 'رقم التليفون مش صح.',
       'busy' => 'فيه تسجيلات كتير دلوقتي. جرب بعد شوية.',
@@ -134,6 +136,9 @@ class Store extends ChangeNotifier {
   String token = '', phone = '', name = '';
   DateTime? until;
 
+  /// تسجيل مستني تأكيد الرقم من البوت: مفتاح الجلسة وكود اللينك.
+  String waitToken = '', waitId = '';
+
   /// الجلسة شهر من آخر تسجيل دخول، وبتشتغل من غير نت لحد ما تخلص.
   bool get signedIn => token.isNotEmpty && until != null && DateTime.now().isBefore(until!);
   bool ready = false, loading = false, offline = false;
@@ -149,6 +154,8 @@ class Store extends ChangeNotifier {
     token = _p.getString('token') ?? '';
     phone = _p.getString('phone') ?? '';
     name = _p.getString('name') ?? '';
+    waitToken = _p.getString('waitToken') ?? '';
+    waitId = _p.getString('waitId') ?? '';
     until = DateTime.tryParse(_p.getString('until') ?? '');
     mode = ThemeMode.values[_p.getInt('mode') ?? 0];
     final c = _p.getString('data');
@@ -177,8 +184,47 @@ class Store extends ChangeNotifier {
   /// a = reg أو login أو reset. بيرجع null لو تمام، أو رسالة الغلط.
   Future<(String, String)?> sign(String a, Map<String, Object?> body) async {
     final r = await _acc({'a': a, ...body});
+    if (r['wait'] != null && r['token'] != null) {
+      phone = '${r['phone']}';
+      _p.setString('phone', phone);
+      _wait('${r['token']}', '${r['wait']}');
+      return null;
+    }
     if (r['e'] != null || r['token'] == null) return ('${r['e'] ?? 'server'}', accError(r));
-    token = '${r['token']}';
+    await _enter(r, '${r['token']}');
+    return null;
+  }
+
+  void _wait(String t, String id) {
+    waitToken = t;
+    waitId = id;
+    _p.setString('waitToken', t);
+    _p.setString('waitId', id);
+    notifyListeners();
+  }
+
+  void cancelWait() => _wait('', '');
+
+  /// الرقم اتأكد؟ بيرجع كود الحالة: ok أو wait أو net أو mismatch أو gone.
+  Future<String> checkWait() async {
+    final t = waitToken;
+    if (t.isEmpty) return 'gone';
+    final r = await _acc({'a': 'check', 'token': t});
+    if (t != waitToken) return 'wait';
+    if (r['wait'] != null) return 'wait';
+    if (r['e'] == null) {
+      waitToken = waitId = '';
+      _p.remove('waitToken');
+      _p.remove('waitId');
+      await _enter(r, t);
+      return 'ok';
+    }
+    if (r['e'] == 'mismatch' || r['e'] == 'gone') cancelWait();
+    return '${r['e']}';
+  }
+
+  Future<void> _enter(Map r, String t) async {
+    token = t;
     phone = '${r['phone']}';
     until = DateTime.fromMillisecondsSinceEpoch((r['exp'] as num).toInt() * 1000);
     await _p.setString('token', token);
@@ -186,7 +232,6 @@ class Store extends ChangeNotifier {
     await _p.setString('until', until!.toIso8601String());
     _place(r);
     notifyListeners();
-    return null;
   }
 
   void _place(Map r) {

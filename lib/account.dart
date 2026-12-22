@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -5,7 +7,8 @@ import 'data.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-const _bot = 'https://t.me/FOLCUbot?start=pin';
+const _botUrl = 'https://t.me/FOLCUbot?start=';
+const _bot = '${_botUrl}pin';
 
 /// خانة كتابة عادية.
 Widget _box(TextEditingController c, Pal p,
@@ -240,6 +243,14 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (store.waitToken.isNotEmpty) {
+      return VerifyScreen(
+          key: ValueKey(store.waitId),
+          onFail: (m) => setState(() {
+                mode = 'reg';
+                err = m;
+              }));
+    }
     final p = Pal.of(context);
     final reg = mode == 'reg', reset = mode == 'reset';
     final eye = IconButton(
@@ -317,6 +328,12 @@ class _AuthScreenState extends State<AuthScreen> {
                 ltr: true,
                 hints: const [AutofillHints.telephoneNumber],
                 fmt: [_Digits(14)]),
+            if (reg)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 7, 4, 0),
+                child: Text('لازم يكون نفس رقمك على تيليجرام، عشان هنأكده من هناك.',
+                    style: TextStyle(fontSize: 13, height: 1.5, color: p.soft)),
+              ),
             const SizedBox(height: 10),
             if (reset) ...[
               PinField(code, 'الكود', hide: false, onDone: f1.requestFocus),
@@ -365,6 +382,124 @@ class _AuthScreenState extends State<AuthScreen> {
           ]),
         ),
       ]),
+    );
+  }
+}
+
+// ==================== تأكيد الرقم من البوت ====================
+class VerifyScreen extends StatefulWidget {
+  final ValueChanged<String?> onFail;
+  const VerifyScreen({super.key, required this.onFail});
+  @override
+  State<VerifyScreen> createState() => _VerifyScreenState();
+}
+
+class _VerifyScreenState extends State<VerifyScreen> {
+  late final AppLifecycleListener _life;
+  Timer? _t;
+  int _left = 0;
+  bool busy = false;
+  String? note;
+
+  @override
+  void initState() {
+    super.initState();
+    _life = AppLifecycleListener(onResume: _watch);
+    _watch();
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    _life.dispose();
+    super.dispose();
+  }
+
+  /// بيسأل كل 3 ثواني لمدة 3 دقايق، وبيبدأ من جديد كل ما الطالب يرجع للتطبيق.
+  void _watch() {
+    _left = 60;
+    _t?.cancel();
+    _t = Timer.periodic(const Duration(seconds: 3), (t) {
+      if (--_left <= 0) t.cancel();
+      _check();
+    });
+  }
+
+  Future<void> _check({bool tapped = false}) async {
+    if (busy) return;
+    busy = true;
+    if (tapped) setState(() => note = null);
+    final fail = widget.onFail;
+    final r = await store.checkWait();
+    busy = false;
+    if (r == 'mismatch' || r == 'gone') return fail(accError({'e': r}));
+    if (!mounted || r == 'ok') return;
+    if (tapped) {
+      setState(() => note = r == 'wait' ? 'لسه الرقم متأكدش. افتح البوت واضغط «شارك رقمي».' : accError({'e': r}));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    Widget step(String n, String t) => Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: 28,
+              height: 28,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: p.tint),
+              child: Text(n, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: p.ink)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+                child: Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(t, style: TextStyle(fontSize: 15.5, height: 1.5, color: p.ink)),
+            )),
+          ]),
+        );
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 36, 20, 28), children: [
+          Text('أكد رقمك', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w700, color: p.ink)),
+          const SizedBox(height: 8),
+          Text(store.phone,
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.right,
+              style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, letterSpacing: 1, color: p.brass)),
+          const SizedBox(height: 26),
+          step('1', 'افتح البوت من الزرار، واضغط «ابدأ» أو Start.'),
+          step('2', 'اضغط «📱 شارك رقمي».'),
+          step('3', 'ارجع هنا، والتطبيق هيفتح لوحده.'),
+          const SizedBox(height: 12),
+          BigButton(
+              text: 'افتح البوت على تيليجرام',
+              onTap: () {
+                _watch();
+                open(context, '${_botUrl}v_${store.waitId}');
+              }),
+          const SizedBox(height: 8),
+          TextButton(onPressed: () => _check(tapped: true), child: const Text('شاركت رقمي خلاص')),
+          TextButton(
+              onPressed: () {
+                store.cancelWait();
+                widget.onFail(null);
+              },
+              child: const Text('الرقم غلط؟ غيّره')),
+          if (note != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(note!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 14.5, height: 1.5, fontWeight: FontWeight.w600, color: p.ink)),
+              ),
+            ),
+        ]),
+      ),
     );
   }
 }
