@@ -7,6 +7,34 @@ import 'widgets.dart';
 
 const _bot = 'https://t.me/FOLCUbot?start=pin';
 
+/// خانة كتابة عادية.
+Widget _box(TextEditingController c, Pal p,
+        {required String hint,
+        required TextInputType type,
+        bool ltr = false,
+        List<String>? hints,
+        List<TextInputFormatter>? fmt}) =>
+    TextField(
+      controller: c,
+      keyboardType: type,
+      textDirection: ltr ? TextDirection.ltr : null,
+      textAlign: ltr ? TextAlign.left : TextAlign.start,
+      autofillHints: hints,
+      inputFormatters: fmt,
+      style: TextStyle(fontSize: ltr ? 19 : 17, fontWeight: FontWeight.w600, letterSpacing: ltr ? 1 : null, color: p.ink),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintTextDirection: ltr ? TextDirection.ltr : null,
+        hintStyle: TextStyle(color: p.soft, fontWeight: FontWeight.w400),
+        filled: true,
+        fillColor: p.card,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.line)),
+        focusedBorder:
+            OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.brass, width: 2)),
+      ),
+    );
+
 /// ست خانات للـ PIN أو الكود، فوق حقل كتابة عادي مخفي.
 class PinField extends StatefulWidget {
   final TextEditingController c;
@@ -142,6 +170,7 @@ class _AuthScreenState extends State<AuthScreen> {
   // أول مرة على الموبايل: حساب جديد. لو كان داخل قبل كده: تسجيل دخول.
   late String mode = store.phone.isEmpty ? 'reg' : 'login';
   late final phone = TextEditingController(text: store.phone);
+  final name = TextEditingController();
   final pin = TextEditingController(), pin2 = TextEditingController(), code = TextEditingController();
   final f1 = FocusNode(), f2 = FocusNode();
   late int y = store.year;
@@ -151,7 +180,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   void dispose() {
-    for (final c in [phone, pin, pin2, code]) {
+    for (final c in [name, phone, pin, pin2, code]) {
       c.dispose();
     }
     f1.dispose();
@@ -171,7 +200,9 @@ class _AuthScreenState extends State<AuthScreen> {
     if (busy) return;
     FocusScope.of(context).unfocus();
     final ph = phoneOf(phone.text);
-    final e = ph == null
+    final e = mode == 'reg' && name.text.trim().length < 2
+        ? 'اكتب اسمك.'
+        : ph == null
         ? 'اكتب رقم موبايلك كامل، 11 رقم يبدأ بـ 01.'
         : mode == 'reg' && (y == 0 || (store.groupsOf(y).isNotEmpty && g.isEmpty))
             ? 'اختار فرقتك ومجموعتك.'
@@ -190,7 +221,7 @@ class _AuthScreenState extends State<AuthScreen> {
     final r = await store.sign(mode, {
       'phone': ph,
       'pin': pin.text,
-      if (mode == 'reg') ...{'year': y, 'grp': g},
+      if (mode == 'reg') ...{'name': name.text.trim(), 'year': y, 'grp': g},
       if (mode == 'reset') 'code': code.text,
     });
     if (!mounted) return;
@@ -265,6 +296,13 @@ class _AuthScreenState extends State<AuthScreen> {
             ],
             const SizedBox(height: 10),
             if (reg) ...[
+              const _Label('اسمك'),
+              _box(name, p,
+                  hint: 'مثلاً: يوسف أحمد',
+                  type: TextInputType.name,
+                  hints: const [AutofillHints.name],
+                  fmt: [LengthLimitingTextInputFormatter(40)]),
+              const SizedBox(height: 10),
               const _Label('فرقتك'),
               PlacePicker(year: y, group: g, onPick: (a, b) => setState(() {
                 y = a;
@@ -273,27 +311,12 @@ class _AuthScreenState extends State<AuthScreen> {
               const SizedBox(height: 10),
             ],
             const _Label('رقم الموبايل'),
-            TextField(
-              controller: phone,
-              keyboardType: TextInputType.phone,
-              textDirection: TextDirection.ltr,
-              textAlign: TextAlign.left,
-              autofillHints: const [AutofillHints.telephoneNumber],
-              inputFormatters: [_Digits(14)],
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600, letterSpacing: 1, color: p.ink),
-              decoration: InputDecoration(
-                hintText: '01xxxxxxxxx',
-                hintTextDirection: TextDirection.ltr,
-                hintStyle: TextStyle(color: p.soft, fontWeight: FontWeight.w400),
-                filled: true,
-                fillColor: p.card,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-                enabledBorder:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.line)),
-                focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.brass, width: 2)),
-              ),
-            ),
+            _box(phone, p,
+                hint: '01xxxxxxxxx',
+                type: TextInputType.phone,
+                ltr: true,
+                hints: const [AutofillHints.telephoneNumber],
+                fmt: [_Digits(14)]),
             const SizedBox(height: 10),
             if (reset) ...[
               PinField(code, 'الكود', hide: false, onDone: f1.requestFocus),
@@ -336,7 +359,7 @@ class _AuthScreenState extends State<AuthScreen> {
             if (reg)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text('بنحفظ رقمك وفرقتك بس عشان حسابك، وتقدر تمسحه من التطبيق في أي وقت.',
+                child: Text('بنحفظ اسمك ورقمك وفرقتك بس عشان حسابك، وتقدر تمسحه من التطبيق في أي وقت.',
                     textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.5, color: p.soft)),
               ),
           ]),
@@ -366,8 +389,28 @@ class AccountScreen extends StatelessWidget {
       ) ??
       false;
 
+  Future<void> _name(BuildContext context) async {
+    final m = ScaffoldMessenger.of(context), t = TextEditingController(text: store.name);
+    final n = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('اسمك', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+        content: TextField(controller: t, autofocus: true, maxLength: 40),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('رجوع')),
+          TextButton(onPressed: () => Navigator.pop(d, t.text.trim()), child: const Text('احفظ')),
+        ],
+      ),
+    );
+    if (n == null || n.length < 2) return;
+    final e = await store.rename(n);
+    if (e != null) m.showSnackBar(SnackBar(content: Text(e)));
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: store, builder: (context, _) => _page(context));
+
+  Widget _page(BuildContext context) {
     final p = Pal.of(context);
     final u = store.until ?? DateTime.now();
     return Scaffold(
@@ -375,9 +418,11 @@ class AccountScreen extends StatelessWidget {
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (store.name.isNotEmpty)
+              Text(store.name, style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: p.ink)),
             Text(store.phone,
                 textDirection: TextDirection.ltr,
-                style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, letterSpacing: 1, color: p.ink)),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: 1, color: p.ink)),
             const SizedBox(height: 4),
             Text(store.who, style: TextStyle(fontSize: 15, color: p.ink)),
             const SizedBox(height: 4),
@@ -386,6 +431,7 @@ class AccountScreen extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         TileGroup([
+          RowTile(icon: Icons.edit_outlined, title: 'غيّر اسمك', onTap: () => _name(context)),
           RowTile(
               icon: Icons.logout,
               title: 'تسجيل الخروج',

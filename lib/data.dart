@@ -131,7 +131,7 @@ class Store extends ChangeNotifier {
   late SharedPreferences _p;
   Map<String, PageData> pages = {};
   Map<String, Node> lib = {};
-  String token = '', phone = '';
+  String token = '', phone = '', name = '';
   DateTime? until;
 
   /// الجلسة شهر من آخر تسجيل دخول، وبتشتغل من غير نت لحد ما تخلص.
@@ -148,6 +148,7 @@ class Store extends ChangeNotifier {
     group = _p.getString('group') ?? '';
     token = _p.getString('token') ?? '';
     phone = _p.getString('phone') ?? '';
+    name = _p.getString('name') ?? '';
     until = DateTime.tryParse(_p.getString('until') ?? '');
     mode = ThemeMode.values[_p.getInt('mode') ?? 0];
     final c = _p.getString('data');
@@ -191,6 +192,8 @@ class Store extends ChangeNotifier {
   void _place(Map r) {
     year = (r['year'] as num).toInt();
     group = '${r['grp'] ?? ''}';
+    name = '${r['name'] ?? ''}';
+    _p.setString('name', name);
     _p.setInt('year', year);
     _p.setString('group', group);
   }
@@ -203,6 +206,21 @@ class Store extends ChangeNotifier {
       _place(r);
       notifyListeners();
     }
+  }
+
+  /// الاسم الأول للترحيب، و«عبد الرحمن» و«أبو بكر» بيتاخدوا كلمتين.
+  String get first {
+    final w = name.split(' ');
+    return w.length > 1 && const ['عبد', 'ابو', 'أبو', 'نور', 'سيف'].contains(w[0]) ? '${w[0]} ${w[1]}' : w[0];
+  }
+
+  Future<String?> rename(String n) async {
+    final r = await _acc({'a': 'upd', 'token': token, 'year': year, 'grp': group, 'name': n});
+    if (r['e'] == 'auth') _drop();
+    if (r['e'] != null) return accError(r);
+    _place(r);
+    notifyListeners();
+    return null;
   }
 
   void _drop() {
@@ -223,8 +241,9 @@ class Store extends ChangeNotifier {
   Future<String?> deleteAccount() async {
     final r = await _acc({'a': 'del', 'token': token});
     if (r['e'] != null && r['e'] != 'auth') return accError(r);
-    phone = '';
+    phone = name = '';
     _p.remove('phone');
+    _p.remove('name');
     _drop();
     return null;
   }

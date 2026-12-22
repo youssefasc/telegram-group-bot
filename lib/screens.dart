@@ -107,15 +107,17 @@ class HomeTab extends StatelessWidget {
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('كلية الحقوق',
+                  Text(store.first.isEmpty ? 'كلية الحقوق' : 'أهلاً ${store.first}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           fontFamily: 'Messiri',
                           fontWeight: FontWeight.w700,
                           fontSize: 32,
                           height: 1.3,
                           color: p.onBrand)),
-                  const Text('جامعة القاهرة',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: Color(0xFFE3C27A))),
+                  Text(store.first.isEmpty ? 'جامعة القاهرة' : 'كلية الحقوق · جامعة القاهرة',
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: Color(0xFFE3C27A))),
                 ]),
               ),
               IconButton(
