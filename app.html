@@ -379,6 +379,7 @@ function grpView(g) {
   let h = `<div class="card"><h3>👋 الترحيب</h3>${line("التشغيل", sw2(G.welcome_enabled, `gset('${g}','welcome_enabled',${!G.welcome_enabled})`))}
     ${line("الإرسال", once("welcome_once"))}
     ${line("أزرار قنوات الفرقة", sw2(G.welcome_year_buttons !== false, `gset('${g}','welcome_year_buttons',${G.welcome_year_buttons === false})`))}
+    ${line("🧹 منع تكرار رسايل البوت", sw2(G.bot_clean !== false, `gset('${g}','bot_clean',${G.bot_clean === false})`))}
     ${line("امسح الترحيب اللي قبله", sw2(G.welcome_delete_prev !== false, `gset('${g}','welcome_delete_prev',${G.welcome_delete_prev === false})`))}
     <label>النص ({name} = اسم العضو، {group} = اسم الجروب)</label><textarea id="wt">${esc(G.welcome_text)}</textarea>
     <button class="btn s" style="width:100%;margin-top:6px" onclick="gset('${g}','welcome_text',$('wt').value)">💾 احفظ النص</button>

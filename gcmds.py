@@ -58,9 +58,11 @@ async def on_group_text(update, context):
     elif cmd in TIME:
         n = datetime.now(ZoneInfo("Africa/Cairo"))
         h = n.hour % 12 or 12
-        await m.reply_text(f"🕰️ الساعة: {h}:{n.minute:02d} {'ص' if n.hour < 12 else 'م'}\n"
+        sent = await m.reply_text(f"🕰️ الساعة: {h}:{n.minute:02d} {'ص' if n.hour < 12 else 'م'}\n"
                            f"📅 {DAYS[n.weekday()]} {n.day} {MONTHS[n.month - 1]} {n.year}\n"
                            f"🇪🇬 بتوقيت القاهرة")
+        import spam
+        await spam.replace(context.bot, data, chat, "m:time", sent)
     elif cmd in CHECK:
         if not core.is_admin(user.id, data):
             return
@@ -86,7 +88,9 @@ async def _link(m, context, chat, data):
             except Exception:
                 await m.reply_text("⚠️ مقدرش أجيب الرابط، لازم أكون أدمن ومعايا صلاحية «دعوة المستخدمين»")
                 return
-    await m.reply_text(f"🔗 رابط الجروب:\n{url}", disable_web_page_preview=True)
+    sent = await m.reply_text(f"🔗 رابط الجروب:\n{url}", disable_web_page_preview=True)
+    import spam
+    await spam.replace(context.bot, data, chat, "m:link", sent)
 
 
 async def _report(m, context, chat, user):

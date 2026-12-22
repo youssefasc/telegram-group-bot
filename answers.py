@@ -265,7 +265,9 @@ async def on_message(update, context):
     if not page:
         return
     try:
-        await msg.reply_text(page["text"], reply_markup=page_kb(page, tr["page"]), disable_web_page_preview=True)
+        sent = await msg.reply_text(page["text"], reply_markup=page_kb(page, tr["page"]), disable_web_page_preview=True)
+        import spam
+        await spam.replace(context.bot, data, chat, "m:menu", sent)
     except Exception as e:
         core.logger.warning(f"answer reply failed: {e}")
     if private:
@@ -284,14 +286,15 @@ async def _send_photos(context, chat_id, b, caption, retry_cb=None):
     cache = data.setdefault(PHOTO_CACHE_KEY, {})
     urls = [x for x in b["photo"] if x]
     changed = False
+    ids, good = [], True
     for i, u in enumerate(urls):
         cap = caption if len(urls) == 1 else f"{caption} ({i + 1}/{len(urls)})"
         if not u.startswith("http"):
-            await context.bot.send_photo(chat_id, u, caption=cap)
+            ids.append((await context.bot.send_photo(chat_id, u, caption=cap)).message_id)
             continue
         if u in cache:
             try:
-                await context.bot.send_photo(chat_id, cache[u], caption=cap)
+                ids.append((await context.bot.send_photo(chat_id, cache[u], caption=cap)).message_id)
                 continue
             except Exception:
                 cache.pop(u, None)
@@ -305,15 +308,19 @@ async def _send_photos(context, chat_id, b, caption, retry_cb=None):
                 core.logger.warning(f"photo try {attempt + 1} failed: {e}")
                 await asyncio.sleep(0.7)
         if sent:
+            ids.append(sent.message_id)
             cache[u] = sent.photo[-1].file_id
             changed = True
         else:
-            await context.bot.send_message(chat_id, f"⏳ موقع الكلية مهنّج دلوقتي، جرب تاني بعد شوية 🙏",
-                                           reply_markup=KB([[B("🔄 جرب تاني", callback_data=retry_cb)]]) if retry_cb else None)
+            good = False
+            m = await context.bot.send_message(chat_id, f"⏳ موقع الكلية مهنّج دلوقتي، جرب تاني بعد شوية 🙏",
+                                               reply_markup=KB([[B("🔄 جرب تاني", callback_data=retry_cb)]]) if retry_cb else None)
+            ids.append(m.message_id)
     if changed:
         fresh = core.load()
         fresh.setdefault(PHOTO_CACHE_KEY, {}).update(cache)
         core.save(fresh)
+    return ids, good
 
 
 # ==================== زرار دليل الطالب في /start ====================
@@ -345,7 +352,9 @@ async def callback(update, context):
         page = a["pages"].get(pid)
         await q.answer()
         if page:
-            await context.bot.send_message(q.message.chat_id, page["text"], reply_markup=page_kb(page, pid), disable_web_page_preview=True)
+            sent = await context.bot.send_message(q.message.chat_id, page["text"], reply_markup=page_kb(page, pid), disable_web_page_preview=True)
+            import spam
+            await spam.replace(context.bot, data, q.message.chat, "m:menu", sent)
         return
     if cb.startswith("ans:"):
         parts = cb[4:].split(":", 1)
@@ -357,25 +366,40 @@ async def callback(update, context):
             await core.safe_edit(q, page["text"], reply_markup=page_kb(page, pid, chain), parse_mode=None)
         return
     if cb.startswith("ansf:"):
+        import spam
         _, pid, r, c = cb.split(":")
+        cid, key = q.message.chat_id, "f:" + cb[5:]
+        clean = spam.on(data, q.message.chat)
+        if clean:
+            if spam.recent(data, cid, key):
+                await q.answer("⬆️ لسه مبعوت في الجروب من شوية، اطلع فوق هتلاقيه.", show_alert=True)
+                return
+            await q.answer("📤 جاري الإرسال...")
+            await spam.claim(context.bot, data, cid, key, q.from_user.id)
+        ids, ok = [], True
         try:
             b = a["pages"][pid]["buttons"][int(r)][int(c)]
             await q.answer("📤 جاري الإرسال...")
             if b.get("photo"):
-                await _send_photos(context, q.message.chat_id, b, b["text"], cb)
-                return
-            f = b["file"]
-            if "file_id" in f:
-                import library
-                await library.send_file(context.bot, q.message.chat_id, f, None)
+                ids, ok = await _send_photos(context, cid, b, b["text"], cb)
             else:
-                await context.bot.copy_message(q.message.chat_id, f["chat"], f["msg"])
+                f = b["file"]
+                if "file_id" in f:
+                    import library
+                    m = await library.send_file(context.bot, cid, f, None)
+                else:
+                    m = await context.bot.copy_message(cid, f["chat"], f["msg"])
+                ids = [m.message_id]
         except Exception as e:
             core.logger.warning(f"answer file failed: {e}")
+            ok = False
             try:
-                await context.bot.send_message(q.message.chat_id, "⚠️ الملف ده مش متاح دلوقتي، وجاري إصلاحه 🙏")
+                m = await context.bot.send_message(cid, "⚠️ الملف ده مش متاح دلوقتي، وجاري إصلاحه 🙏")
+                ids.append(m.message_id)
             except Exception:
                 pass
+        if clean:
+            await spam.done(context.bot, cid, key, ids, ok)
         return
 
     # ===== الأدمن =====
