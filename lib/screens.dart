@@ -62,7 +62,10 @@ class _PickScreenState extends State<PickScreen> {
         child: Column(children: [
           Expanded(
             child: ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 20), children: [
-              PlacePicker(year: y, group: g, onPick: (a, b) => setState(() => (y, g) = (a, b))),
+              PlacePicker(year: y, group: g, onPick: (a, b) => setState(() {
+                y = a;
+                g = b;
+              })),
             ]),
           ),
           Padding(

@@ -93,9 +93,8 @@ class _PinFieldState extends State<PinField> {
                 onChanged: (v) {
                   if (v.length == 6) widget.onDone?.call();
                 },
-                expands: true,
-                maxLines: widget.hide ? 1 : null,
-                decoration: null,
+                decoration: const InputDecoration(
+                    border: InputBorder.none, contentPadding: EdgeInsets.symmetric(vertical: 17)),
               ),
             ),
           ),
@@ -267,7 +266,10 @@ class _AuthScreenState extends State<AuthScreen> {
             const SizedBox(height: 10),
             if (reg) ...[
               const _Label('فرقتك'),
-              PlacePicker(year: y, group: g, onPick: (a, b) => setState(() => (y, g) = (a, b))),
+              PlacePicker(year: y, group: g, onPick: (a, b) => setState(() {
+                y = a;
+                g = b;
+              })),
               const SizedBox(height: 10),
             ],
             const _Label('رقم الموبايل'),
