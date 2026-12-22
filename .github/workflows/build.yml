@@ -32,6 +32,8 @@ jobs:
             dart run flutter_launcher_icons
             flutter analyze --no-fatal-infos --no-fatal-warnings
             flutter build web --release --no-web-resources-cdn
+            python3 tool/postweb.py
+            rm -f build/web/canvaskit/*.symbols build/web/canvaskit/*/*.symbols
             cp -r build/web/. out/
             flutter build apk --release --target-platform android-arm64
             ls -la build/app/outputs/flutter-apk/
