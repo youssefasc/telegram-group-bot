@@ -122,7 +122,10 @@ class handler(BaseHTTPRequestHandler):
                 return self._reply(404, "no")
             name = "".join(c for c in q.get("n", "") if c.isalnum() or c in " -_").strip()[:80] or "file"
             self.send_response(200)
-            self.send_header("Content-Type", mimetypes.guess_type("x." + ext)[0] or "application/octet-stream")
+            self.send_header("Content-Type", {"docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                             "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                             "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation"}.get(ext)
+                             or mimetypes.guess_type("x." + ext)[0] or "application/octet-stream")
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("Content-Disposition", f"attachment; filename=\"file.{ext}\"; filename*=UTF-8''" + up.quote(f"{name}.{ext}"))
             self.send_header("Access-Control-Allow-Origin", "*")
