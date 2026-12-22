@@ -170,8 +170,8 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> {
-  // أول مرة على الموبايل: حساب جديد. لو كان داخل قبل كده: تسجيل دخول.
-  late String mode = store.phone.isEmpty ? 'reg' : 'login';
+  /// login الشاشة الأساسية، ومنها reg (حساب جديد) و reset (نسيت الـ PIN).
+  String mode = 'login';
   late final phone = TextEditingController(text: store.phone);
   final name = TextEditingController();
   final pin = TextEditingController(), pin2 = TextEditingController(), code = TextEditingController();
@@ -193,13 +193,17 @@ class _AuthScreenState extends State<AuthScreen> {
     super.dispose();
   }
 
-  void go(String m) => setState(() {
-        mode = m;
-        err = null;
-        pin.clear();
-        pin2.clear();
-        code.clear();
-      });
+  void go(String m) {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      mode = m;
+      err = null;
+      pin.clear();
+      pin2.clear();
+      code.clear();
+    });
+    if (scroll.hasClients) scroll.jumpTo(0);
+  }
 
   Future<void> submit() async {
     if (busy) return;
@@ -265,7 +269,12 @@ class _AuthScreenState extends State<AuthScreen> {
         tooltip: show ? 'اخفي الأرقام' : 'اظهر الأرقام',
         icon: Icon(show ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 22, color: p.soft),
         onPressed: () => setState(() => show = !show));
-    return Scaffold(
+    return PopScope(
+      canPop: mode == 'login',
+      onPopInvokedWithResult: (done, _) {
+        if (!done) go('login');
+      },
+      child: Scaffold(
       body: Column(children: [
         Container(
           width: double.infinity,
@@ -280,27 +289,21 @@ class _AuthScreenState extends State<AuthScreen> {
         ),
         Expanded(
           child: ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(20, 18, 20, 28), children: [
-            if (!reset)
-              SegmentedButton<String>(
-                showSelectedIcon: false,
-                style: SegmentedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                  backgroundColor: p.card,
-                  foregroundColor: p.ink,
-                  selectedBackgroundColor: p.tint,
-                  selectedForegroundColor: p.ink,
-                  side: BorderSide(color: p.line),
-                  textStyle: const TextStyle(fontFamily: 'Plex', fontSize: 15, fontWeight: FontWeight.w600),
+            Row(children: [
+              if (mode != 'login')
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 4),
+                  child: IconButton(
+                      tooltip: 'رجوع لتسجيل الدخول',
+                      icon: Icon(Icons.arrow_back, color: p.ink),
+                      onPressed: () => go('login')),
                 ),
-                segments: const [
-                  ButtonSegment(value: 'reg', label: Text('حساب جديد')),
-                  ButtonSegment(value: 'login', label: Text('تسجيل الدخول')),
-                ],
-                selected: {mode},
-                onSelectionChanged: (s) => go(s.first),
-              )
-            else ...[
-              Text('PIN جديد', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: p.ink)),
+              Expanded(
+                child: Text(reg ? 'تسجيل حساب جديد' : reset ? 'PIN جديد' : 'تسجيل الدخول',
+                    style: TextStyle(fontSize: 25, fontWeight: FontWeight.w700, color: p.ink)),
+              ),
+            ]),
+            if (reset) ...[
               const SizedBox(height: 6),
               Text('افتح البوت على تيليجرام واضغط «شارك رقمي». هيبعتلك كود من 6 أرقام تكتبه هنا.',
                   style: TextStyle(fontSize: 15, height: 1.6, color: p.soft)),
@@ -317,7 +320,7 @@ class _AuthScreenState extends State<AuthScreen> {
             if (reg) ...[
               const _Label('اسمك'),
               _box(name, p,
-                  hint: 'مثلاً: يوسف أحمد',
+                  hint: 'مثلاً: محمد محمود',
                   type: TextInputType.name,
                   hints: const [AutofillHints.name],
                   fmt: [LengthLimitingTextInputFormatter(40)]),
@@ -380,16 +383,37 @@ class _AuthScreenState extends State<AuthScreen> {
                 text: reg ? 'اعمل الحساب' : reset ? 'احفظ وادخل' : 'ادخل', busy: busy, onTap: submit),
             const SizedBox(height: 6),
             if (mode == 'login') TextButton(onPressed: () => go('reset'), child: const Text('نسيت الـ PIN؟')),
-            if (reset) TextButton(onPressed: () => go('login'), child: const Text('رجوع لتسجيل الدخول')),
-            if (reg)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text('بنحفظ اسمك ورقمك وفرقتك بس عشان حسابك، وتقدر تمسحه من التطبيق في أي وقت.',
-                    textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.5, color: p.soft)),
+            if (mode == 'login') ...[
+              const SizedBox(height: 14),
+              Row(children: [
+                Expanded(child: Divider(color: p.line)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Text('معندكش حساب؟', style: TextStyle(fontSize: 15, color: p.soft)),
+                ),
+                Expanded(child: Divider(color: p.line)),
+              ]),
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 54,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                      foregroundColor: p.ink,
+                      backgroundColor: p.card,
+                      side: BorderSide(color: p.brass, width: 1.8),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      textStyle: const TextStyle(fontFamily: 'Plex', fontSize: 16.5, fontWeight: FontWeight.w700)),
+                  onPressed: () => go('reg'),
+                  icon: Icon(Icons.person_add_alt_1_outlined, size: 22, color: p.brass),
+                  label: const Text('تسجيل حساب جديد'),
+                ),
               ),
+            ] else
+              TextButton(onPressed: () => go('login'), child: Text(reg ? 'عندك حساب؟ سجل دخول' : 'رجوع لتسجيل الدخول')),
           ]),
         ),
       ]),
+    ),
     );
   }
 }
