@@ -1,5 +1,7 @@
 
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
@@ -14,6 +16,10 @@ import java.io.File
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel("news", "إشعارات الكلية", NotificationManager.IMPORTANCE_HIGH))
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "folcu/files").setMethodCallHandler { call, result ->
             when (call.method) {
                 "save" -> {

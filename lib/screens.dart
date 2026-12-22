@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'account.dart';
 import 'data.dart';
+import 'extra.dart';
 import 'library.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -108,18 +109,30 @@ class HomeTab extends StatelessWidget {
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(store.first.isEmpty ? 'كلية الحقوق' : 'أهلاً ${store.first}',
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(store.first.isEmpty ? 'كلية الحقوق' : 'أهلاً ${store.first}',
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           fontFamily: 'Messiri',
                           fontWeight: FontWeight.w700,
                           fontSize: 32,
                           height: 1.3,
                           color: p.onBrand)),
+                  ),
                   Text(store.first.isEmpty ? 'جامعة القاهرة' : 'كلية الحقوق · جامعة القاهرة',
                       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: Color(0xFFE3C27A))),
                 ]),
+              ),
+              IconButton(
+                tooltip: store.unread == 0 ? 'الإشعارات' : 'الإشعارات، ${store.unread} جديد',
+                color: p.onBrand,
+                icon: Badge(
+                  isLabelVisible: store.unread > 0,
+                  label: Text('${store.unread}'),
+                  child: const Icon(Icons.notifications_none),
+                ),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotesScreen())),
               ),
               IconButton(
                 tooltip: 'حسابي',
@@ -195,6 +208,17 @@ class HomeTab extends StatelessWidget {
             const SizedBox(height: 10),
             TileGroup([
               RowTile(icon: Icons.assignment_outlined, title: 'جداول الامتحانات', onTap: toExams),
+              if (store.translator)
+                RowTile(
+                    icon: Icons.translate,
+                    title: 'المترجم',
+                    sub: 'نص أو صورة أو صوت',
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TranslateScreen()))),
+              RowTile(
+                  icon: Icons.chat_bubble_outline,
+                  title: 'اقتراح أو شكوى',
+                  sub: store.newMsgs > 0 ? 'وصلك رد من الإدارة' : null,
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChatScreen()))),
             ]),
             if (ch.isNotEmpty) ...[
               const SectionTitle('قنوات فرقتك على تيليجرام'),

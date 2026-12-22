@@ -90,6 +90,8 @@ Future<bool> openSaved(String uri) async {
   }
 }
 
+Future<String> tempPath(String name) async => '${(await getTemporaryDirectory()).path}/$name';
+
 Future<void> shareBook(String path, String name, [String ext = 'pdf']) async {
   final safe = name.replaceAll(RegExp(r'[\\/:*?"<>|]'), ' ').trim();
   final f = await File(path).copy('${(await getTemporaryDirectory()).path}/$safe.$ext');

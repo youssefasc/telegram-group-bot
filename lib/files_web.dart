@@ -7,4 +7,5 @@ Future<String> download(String url, String key, int size, void Function(double) 
     throw UnsupportedError('web');
 Future<String?> saveFile(String path, String name, String ext) async => null;
 Future<bool> openSaved(String uri) async => false;
+Future<String> tempPath(String name) async => '';
 Future<void> shareBook(String path, String name, [String ext = 'pdf']) async {}

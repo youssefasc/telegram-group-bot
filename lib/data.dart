@@ -105,6 +105,32 @@ class Node {
         books = [for (final x in (j['f'] as List? ?? const [])) Book(x as Map)];
 }
 
+class Note {
+  final int id;
+  final String title, body, go;
+  final bool img;
+  final DateTime at;
+  Note(Map j)
+      : id = (j['id'] as num).toInt(),
+        title = '${j['t'] ?? ''}',
+        body = '${j['b'] ?? ''}',
+        go = '${j['go'] ?? ''}',
+        img = j['img'] == true,
+        at = (DateTime.tryParse('${j['at']}') ?? DateTime.now()).toLocal();
+  String get image => '$api?ni=$id';
+}
+
+/// «من 5 دقايق»، «امبارح»، أو التاريخ.
+String ago(DateTime t) {
+  final d = DateTime.now().difference(t);
+  if (d.inMinutes < 1) return 'دلوقتي';
+  if (d.inMinutes < 60) return 'من ${d.inMinutes} دقيقة';
+  if (d.inHours < 24) return 'من ${d.inHours} ساعة';
+  if (d.inDays == 1) return 'امبارح';
+  if (d.inDays < 7) return 'من ${d.inDays} أيام';
+  return '${t.day}/${t.month}/${t.year}';
+}
+
 bool isTableRow(List<Btn> r) => r.length >= 3 && r.every((b) => b.url != null && b.url == r.first.url);
 
 String accError(Map r) => switch (r['e']) {
@@ -119,6 +145,13 @@ String accError(Map r) => switch (r['e']) {
       'gone' => 'التأكيد انتهى. سجل تاني.',
       'nocode' => 'الكود انتهى. هات كود جديد من البوت.',
       'phone' => 'رقم التليفون مش صح.',
+      'limit' => 'وصلت لحد الترجمة النهارده. جرب تاني بكرة.',
+      'off' => 'المترجم مقفول دلوقتي.',
+      'nokey' => 'ترجمة الصور والصوت مش متفعلة دلوقتي. اكتب النص.',
+      'nothing' => 'ملقيتش كلام واضح أترجمه. جرب صورة أو تسجيل أوضح.',
+      'many' => 'بعت رسايل كتير. استنى شوية وابعت تاني.',
+      'empty' => 'اكتب رسالتك الأول.',
+      'auth' => 'جلستك انتهت. ادخل تاني.',
       'busy' => 'فيه تسجيلات كتير دلوقتي. جرب بعد شوية.',
       _ => 'حصلت مشكلة عندنا. جرب تاني بعد شوية.',
     };
@@ -155,6 +188,53 @@ class Store extends ChangeNotifier {
 
   /// الجلسة شهر من آخر تسجيل دخول، وبتشتغل من غير نت لحد ما تخلص.
   bool get signedIn => token.isNotEmpty && until != null && DateTime.now().isBefore(until!);
+  // ---------- الإشعارات ----------
+  List<Note> notes = [];
+  int newMsgs = 0, _seenNote = 0;
+  bool translator = true;
+
+  /// قنوات الإشعارات بتاعة الطالب ده، والسيرفر هو اللي بيحددها.
+  List<String> topics = [];
+  int get unread => notes.where((n) => n.id > _seenNote).length;
+  bool isNew(Note n) => n.id > _seenNote;
+
+  Future<void> loadNotes() async {
+    if (!signedIn) return;
+    final r = await ask({'a': 'notes'});
+    if (r['l'] is! List) return;
+    _notes(r);
+    _p.setString('notes', jsonEncode(r));
+    notifyListeners();
+  }
+
+  void _notes(Map r) {
+    notes = [for (final x in r['l'] as List) Note(x as Map)];
+    newMsgs = (r['msgs'] as num? ?? 0).toInt();
+    topics = [for (final t in (r['topics'] as List? ?? const [])) '$t'];
+  }
+
+  void seenNotes() {
+    final m = notes.fold(_seenNote, (int a, n) => n.id > a ? n.id : a);
+    if (m == _seenNote) return;
+    _seenNote = m;
+    _p.setInt('seenNote', m);
+    notifyListeners();
+  }
+
+  void seenMsgs() {
+    if (newMsgs == 0) return;
+    newMsgs = 0;
+    notifyListeners();
+  }
+
+  /// طلب باسم الطالب. لو الجلسة انتهت بيرجعه لشاشة الدخول.
+  Future<Map> ask(Map<String, Object?> body, {int seconds = 25}) async {
+    final t = token;
+    final r = await _acc({...body, 'token': t}, seconds);
+    if (r['e'] == 'auth' && t == token) _drop();
+    return r;
+  }
+
   bool ready = false, loading = false, offline = false;
   DateTime? updated;
   int year = 0;
@@ -171,6 +251,10 @@ class Store extends ChangeNotifier {
     waitToken = _p.getString('waitToken') ?? '';
     waitId = _p.getString('waitId') ?? '';
     until = DateTime.tryParse(_p.getString('until') ?? '');
+    _seenNote = _p.getInt('seenNote') ?? 0;
+    try {
+      _notes(jsonDecode(_p.getString('notes') ?? '') as Map);
+    } catch (_) {}
     mode = ThemeMode.values[_p.getInt('mode') ?? 0];
     final c = _p.getString('data');
     if (c != null) {
@@ -181,14 +265,14 @@ class Store extends ChangeNotifier {
     }
     ready = true;
     notifyListeners();
-    await Future.wait([refresh(), _me()]);
+    await Future.wait([refresh(), _me(), loadNotes()]);
   }
 
   // ---------- الحساب ----------
   /// بيرجع رد السيرفر، أو {'e': 'net'} لو مفيش نت.
-  Future<Map> _acc(Map<String, Object?> body) async {
+  Future<Map> _acc(Map<String, Object?> body, [int seconds = 25]) async {
     try {
-      final r = await http.post(Uri.parse('$api?acc=1'), body: jsonEncode(body)).timeout(const Duration(seconds: 25));
+      final r = await http.post(Uri.parse('$api?acc=1'), body: jsonEncode(body)).timeout(Duration(seconds: seconds));
       return jsonDecode(utf8.decode(r.bodyBytes)) as Map;
     } catch (_) {
       return const {'e': 'net'};
@@ -246,6 +330,7 @@ class Store extends ChangeNotifier {
     await _p.setString('until', until!.toIso8601String());
     _place(r);
     notifyListeners();
+    loadNotes();
   }
 
   void _place(Map r) {
@@ -284,6 +369,10 @@ class Store extends ChangeNotifier {
 
   void _drop() {
     token = '';
+    notes = [];
+    topics = [];
+    newMsgs = 0;
+    _p.remove('notes');
     until = null;
     _p.remove('token');
     _p.remove('until');
@@ -356,6 +445,7 @@ class Store extends ChangeNotifier {
 
   void _parse(String s) {
     final j = jsonDecode(s) as Map;
+    translator = j['tr'] != false;
     pages = {for (final e in (j['pages'] as Map).entries) '${e.key}': PageData(e.value as Map)};
     lib = {for (final e in (j['lib'] as Map? ?? const {}).entries) '${e.key}': Node(e.value as Map)};
   }
@@ -385,7 +475,7 @@ class Store extends ChangeNotifier {
     _p.setInt('year', y);
     _p.setString('group', g);
     notifyListeners();
-    if (signedIn) _acc({'a': 'upd', 'token': token, 'year': y, 'grp': g});
+    if (signedIn) _acc({'a': 'upd', 'token': token, 'year': y, 'grp': g}).then((_) => loadNotes());
   }
 
   void toggleMode(bool darkNow) {

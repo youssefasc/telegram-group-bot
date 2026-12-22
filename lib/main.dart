@@ -3,9 +3,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'account.dart';
 import 'data.dart';
+import 'extra.dart';
 import 'library.dart';
+import 'push.dart';
 import 'screens.dart';
 import 'theme.dart';
+import 'widgets.dart' show open;
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,6 +23,8 @@ class App extends StatelessWidget {
         listenable: store,
         builder: (context, _) => MaterialApp(
           title: 'كلية الحقوق جامعة القاهرة',
+          navigatorKey: navKey,
+          scaffoldMessengerKey: barKey,
           debugShowCheckedModeBanner: false,
           theme: buildTheme(Brightness.light),
           darkTheme: buildTheme(Brightness.dark),
@@ -45,6 +50,54 @@ class Root extends StatefulWidget {
 class _RootState extends State<Root> {
   int tab = 0;
   final exams = ValueNotifier(false);
+  late final AppLifecycleListener _life;
+
+  @override
+  void initState() {
+    super.initState();
+    _life = AppLifecycleListener(onResume: store.loadNotes);
+    goRequest.addListener(_go);
+    store.addListener(_push);
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    goRequest.removeListener(_go);
+    store.removeListener(_push);
+    super.dispose();
+  }
+
+  void _push() => Push.sync(store.signedIn, store.topics);
+
+  /// بيفتح المكان اللي الإشعار بيشاور عليه، أول ما التطبيق يكون جاهز.
+  void _go() {
+    final g = goRequest.value;
+    if (g.isEmpty || !mounted || !store.signedIn || store.pages.isEmpty) return;
+    goRequest.value = '';
+    final nav = navKey.currentState;
+    if (nav == null) return;
+    if (g.startsWith('http')) {
+      open(context, g);
+      return;
+    }
+    nav.popUntil((r) => r.isFirst);
+    if (g == 'tables' || g == 'exams') {
+      exams.value = g == 'exams';
+      setState(() => tab = 1);
+    } else if (g == 'library') {
+      setState(() => tab = 2);
+    } else if (g == 'chat') {
+      nav.push(MaterialPageRoute(builder: (_) => const ChatScreen()));
+    } else if (g == 'notes') {
+      nav.push(MaterialPageRoute(builder: (_) => const NotesScreen()));
+    } else if (g.startsWith('page:') && store.pages.containsKey(g.substring(5))) {
+      setState(() => tab = 3);
+      final id = g.substring(5);
+      nav.push(MaterialPageRoute(builder: (_) => GuidePage(id: id, title: guideTitle(id))));
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: store,
@@ -67,6 +120,7 @@ class _RootState extends State<Root> {
             );
           }
           if (!store.signedIn) return const AuthScreen();
+          if (goRequest.value.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _go());
           return Scaffold(
             body: switch (tab) {
               0 => HomeTab(toExams: () {

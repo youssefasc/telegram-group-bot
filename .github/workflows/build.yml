@@ -27,6 +27,7 @@ jobs:
             flutter --version
             flutter create --org eg.folcu --project-name folcu --platforms android,web .
             rm -rf test
+            curl -sf "https://telegram-group-bot-omega.vercel.app/api?fcmcfg=1" -o tool/fcm.json || echo '{}' > tool/fcm.json
             python3 tool/patch.py
             flutter pub get
             dart run flutter_launcher_icons

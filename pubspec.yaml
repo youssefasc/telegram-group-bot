@@ -1,7 +1,7 @@
 name: folcu
 description: تطبيق كلية الحقوق جامعة القاهرة
 publish_to: none
-version: 0.2.0+2
+version: 0.3.0+3
 environment:
   sdk: ">=3.4.0 <4.0.0"
 dependencies:
@@ -16,6 +16,10 @@ dependencies:
   path_provider: ^2.1.0
   pdfrx: ^2.0.0
   share_plus: '>=11.0.0 <20.0.0'
+  firebase_core: '>=3.0.0 <6.0.0'
+  firebase_messaging: '>=15.0.0 <18.0.0'
+  image_picker: ^1.1.0
+  record: '>=5.1.0 <8.0.0'
 dev_dependencies:
   flutter_launcher_icons: ^0.14.0
 flutter:
