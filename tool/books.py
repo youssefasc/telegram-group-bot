@@ -49,4 +49,5 @@ for f_ in todo:
     finally:
         if os.path.exists(f_):
             os.remove(f_)
+call("bk=end")
 raise SystemExit(1 if bad else 0)
