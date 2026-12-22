@@ -117,6 +117,35 @@ async def tick(bot):
     return f"del={len(r.get('del', []))} edit={len(r.get('edit', []))}"
 
 
+# ==================== الأزرار لصاحب الرسالة بس ====================
+def owner_of(data, msg):
+    """صاحب رد البوت: اللي البوت بيرد عليه، ولو رسالته اتمسحت بنجيبه من المتسجل. None = مش معروف."""
+    r = msg.reply_to_message
+    if r and r.from_user and not r.from_user.is_bot:
+        return r.from_user.id
+    for s in _slots(data, msg.chat.id).values():
+        if msg.message_id in s["ids"]:
+            return s.get("by") or None
+    return None
+
+
+async def owner_gate(update, context):
+    """في الجروبات: محدش يدوس على زرار في رد مبعوت لحد تاني (غير الأدمنز)."""
+    from telegram.ext import ApplicationHandlerStop
+    import groupx
+    q = update.callback_query
+    chat = q.message.chat if q.message else None
+    if not chat or chat.type not in ("group", "supergroup"):
+        return
+    data = core.load()
+    own = owner_of(data, q.message)
+    if not own or own == q.from_user.id or await groupx.is_group_admin(context.bot, chat.id, q.from_user.id, data):
+        return
+    await q.answer("⛔ الترجمة دي مش بتاعتك.\nاعمل Reply على الرسالة واكتب «ترجم» وهترجملك." if q.data.startswith("tr:")
+                   else "⛔ القايمة دي مش بتاعتك.\nاكتب اللي عايزه في الجروب (زي: جدول) وهبعتلك واحدة ليك.", show_alert=True)
+    raise ApplicationHandlerStop
+
+
 # ==================== الخاص: ضغطات ورا بعض ====================
 _LAST = {}
 
@@ -267,12 +296,12 @@ async def done(bot, chat_id, key, ids, ok=True):
     _write(data)
 
 
-async def replace(bot, data, chat, key, msg):
+async def replace(bot, data, chat, key, msg, by=0):
     """رد نصي (قايمة/لينك/وقت): الجديد يفضل، واللي قبله من نفس النوع يتمسح."""
     if not msg or not on(data, chat):
         return
     slots = _slots(data, chat.id)
     old = slots.get(key, {}).get("ids", [])
-    slots[key] = {"ids": [msg.message_id], "by": 0, "at": time.time()}
+    slots[key] = {"ids": [msg.message_id], "by": by, "at": time.time()}
     core.save(data)
     await _delete(bot, chat.id, old)

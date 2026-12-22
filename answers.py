@@ -271,7 +271,7 @@ async def on_message(update, context):
         kb = page_kb(page, tr["page"])
         sent = await msg.reply_text(page["text"] + spam.foot(data, chat), reply_markup=kb, disable_web_page_preview=True)
         spam.schedule(data, chat, [sent.message_id], "svc", page["text"], kb)
-        await spam.replace(context.bot, data, chat, "m:menu", sent)
+        await spam.replace(context.bot, data, chat, f"m:menu:{update.effective_user.id}", sent, update.effective_user.id)
     except Exception as e:
         core.logger.warning(f"answer reply failed: {e}")
     if private:
@@ -362,7 +362,7 @@ async def callback(update, context):
             kb = page_kb(page, pid)
             sent = await context.bot.send_message(q.message.chat_id, page["text"] + spam.foot(data, q.message.chat), reply_markup=kb, disable_web_page_preview=True)
             spam.schedule(data, q.message.chat, [sent.message_id], "svc", page["text"], kb)
-            await spam.replace(context.bot, data, q.message.chat, "m:menu", sent)
+            await spam.replace(context.bot, data, q.message.chat, f"m:menu:{q.from_user.id}", sent, q.from_user.id)
         return
     if cb.startswith("ans:"):
         parts = cb[4:].split(":", 1)

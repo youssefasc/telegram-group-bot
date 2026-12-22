@@ -2366,6 +2366,7 @@ def build_app():
     app.add_handler(CallbackQueryHandler(forcesub.admin_cb, pattern=r"^afs"))
     import posts, broadcast, spam
     app.add_handler(CallbackQueryHandler(spam.admin_cb, pattern=r"^acl"))
+    app.add_handler(CallbackQueryHandler(spam.owner_gate, pattern=r"^(ans|tr:)"), group=-3)
     from telegram.ext import InlineQueryHandler
     app.add_handler(CallbackQueryHandler(broadcast.callback, pattern=r"^bc:"))
     app.add_handler(MessageHandler(filters.ChatType.PRIVATE & ~filters.COMMAND, broadcast.on_message), group=-8)
