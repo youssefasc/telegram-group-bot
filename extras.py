@@ -144,14 +144,19 @@ def fmt(out, src, tl):
 
 
 async def _do(msg, context, text, tl=None):
+    import spam
     context.user_data["tr_last"] = text[:3000]
     await context.bot.send_chat_action(msg.chat_id, "typing")
     out, src, tl = await translate(text, tl)
     if not out:
-        await msg.reply_text("⚠️ خدمة الترجمة مش متاحة دلوقتي، جرب كمان شوية")
+        sent = await msg.reply_text("⚠️ خدمة الترجمة مش متاحة دلوقتي، جرب كمان شوية")
+        spam.schedule(core.load(), msg.chat, [sent.message_id])
         return
-    await msg.reply_text(fmt(out, src, tl), parse_mode="HTML", disable_web_page_preview=True,
-                         reply_markup=result_kb(msg.chat.type == "private"))
+    t, kb = fmt(out, src, tl), result_kb(msg.chat.type == "private")
+    f = spam.foot(core.load(), msg.chat)
+    f = f if len(t) + len(f) <= 4096 else ""
+    sent = await msg.reply_text(t + f, parse_mode="HTML", disable_web_page_preview=True, reply_markup=kb)
+    spam.schedule(core.load(), msg.chat, [sent.message_id], "svc", t if f else None, kb, "HTML")
 
 
 def enabled():
@@ -176,7 +181,9 @@ async def on_text(update, context):
             if private:
                 await open_menu(msg, context)
             else:
-                await msg.reply_text("🌐 اعمل Reply على الرسالة واكتب «ترجم»، أو اكتب «ترجم» وبعدها النص")
+                import spam
+                sent = await msg.reply_text("🌐 اعمل Reply على الرسالة واكتب «ترجم»، أو اكتب «ترجم» وبعدها النص")
+                spam.schedule(core.load(), msg.chat, [sent.message_id])
             return
         await _do(msg, context, src)
         if private:
@@ -227,7 +234,11 @@ async def callback(update, context):
     elif cb == "tr:pick":
         await q.answer()
         try:
-            await q.edit_message_reply_markup(lang_grid("tr:to:"))
+            kb = lang_grid("tr:to:")
+            await q.edit_message_reply_markup(kb)
+            if q.message.chat.type != "private":
+                import spam
+                spam._rpc("tgbot_timer_nav", p={"chat": q.message.chat_id, "main": q.message.message_id, "kb": kb.to_dict()})
         except Exception:
             pass
     elif cb.startswith("tr:to:"):
@@ -238,8 +249,8 @@ async def callback(update, context):
         await q.answer("⏳")
         out, src, tl = await translate(text, cb[6:])
         if out:
-            await core.safe_edit(q, fmt(out, src, tl), parse_mode="HTML",
-                                 reply_markup=result_kb(q.message.chat.type == "private"))
+            import spam
+            await spam.edit(q, core.load(), fmt(out, src, tl), result_kb(q.message.chat.type == "private"), "HTML")
 
 
 def start_button(data):
@@ -303,6 +314,8 @@ async def media_translate(msg, context, src_msg, tl):
     key = gemini_key()
     await context.bot.send_chat_action(msg.chat_id, "typing")
     wait = await msg.reply_text("⏳ جاري قراءة " + ("الصورة" if photo else "الفويس") + " وترجمتها...")
+    import spam
+    spam.schedule(core.load(), msg.chat, [wait.message_id])
     out, orig = None, None
     try:
         raw = await _download(context, (photo or audio).file_id)
@@ -333,7 +346,10 @@ async def media_translate(msg, context, src_msg, tl):
     icon = "🖼️" if photo else "🎙️"
     txt = (f"{icon} <b>النص الأصلي:</b>\n{html.escape(orig[:1500])}\n\n"
            f"🌐 <b>الترجمة ({lname(tl)}):</b>\n{html.escape(out)}")[:4096]
-    await wait.edit_text(txt, parse_mode="HTML", reply_markup=result_kb(msg.chat.type == "private"))
+    kb, f = result_kb(msg.chat.type == "private"), spam.foot(core.load(), msg.chat)
+    f = f if len(txt) + len(f) <= 4096 else ""
+    await wait.edit_text(txt + f, parse_mode="HTML", reply_markup=kb)
+    spam.schedule(core.load(), msg.chat, [wait.message_id], "svc", txt if f else None, kb, "HTML")
     return True
 
 

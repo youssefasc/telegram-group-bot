@@ -265,8 +265,10 @@ async def on_message(update, context):
     if not page:
         return
     try:
-        sent = await msg.reply_text(page["text"], reply_markup=page_kb(page, tr["page"]), disable_web_page_preview=True)
         import spam
+        kb = page_kb(page, tr["page"])
+        sent = await msg.reply_text(page["text"] + spam.foot(data, chat), reply_markup=kb, disable_web_page_preview=True)
+        spam.schedule(data, chat, [sent.message_id], "svc", page["text"], kb)
         await spam.replace(context.bot, data, chat, "m:menu", sent)
     except Exception as e:
         core.logger.warning(f"answer reply failed: {e}")
@@ -278,7 +280,7 @@ async def on_message(update, context):
 PHOTO_CACHE_KEY = "photo_cache"
 
 
-async def _send_photos(context, chat_id, b, caption, retry_cb=None):
+async def _send_photos(context, chat_id, b, caption, retry_cb=None, foot=""):
     """كل صورة بتتبعت لوحدها. لو اتبعتت قبل كده بتطلع فورًا من الكاش (file_id).
     لو لأ: تليجرام بيسحبها من موقع الكلية (بنعيد المحاولة لأن الموقع بيقع ويقوم)."""
     import asyncio
@@ -289,6 +291,8 @@ async def _send_photos(context, chat_id, b, caption, retry_cb=None):
     ids, good = [], True
     for i, u in enumerate(urls):
         cap = caption if len(urls) == 1 else f"{caption} ({i + 1}/{len(urls)})"
+        if i == len(urls) - 1:
+            cap += foot
         if not u.startswith("http"):
             ids.append((await context.bot.send_photo(chat_id, u, caption=cap)).message_id)
             continue
@@ -352,8 +356,10 @@ async def callback(update, context):
         page = a["pages"].get(pid)
         await q.answer()
         if page:
-            sent = await context.bot.send_message(q.message.chat_id, page["text"], reply_markup=page_kb(page, pid), disable_web_page_preview=True)
             import spam
+            kb = page_kb(page, pid)
+            sent = await context.bot.send_message(q.message.chat_id, page["text"] + spam.foot(data, q.message.chat), reply_markup=kb, disable_web_page_preview=True)
+            spam.schedule(data, q.message.chat, [sent.message_id], "svc", page["text"], kb)
             await spam.replace(context.bot, data, q.message.chat, "m:menu", sent)
         return
     if cb.startswith("ans:"):
@@ -363,7 +369,8 @@ async def callback(update, context):
         page = a["pages"].get(pid)
         await q.answer()
         if page:
-            await core.safe_edit(q, page["text"], reply_markup=page_kb(page, pid, chain), parse_mode=None)
+            import spam
+            await spam.edit(q, data, page["text"], page_kb(page, pid, chain))
         return
     if cb.startswith("ansf:"):
         import spam
@@ -376,17 +383,26 @@ async def callback(update, context):
                 return
             await q.answer("📤 جاري الإرسال...")
             await spam.claim(context.bot, data, cid, key, q.from_user.id)
-        ids, ok = [], True
+        elif spam.repeated(q.from_user.id, key, 20):
+            await q.answer("⬆️ لسه مبعوتلك فوق", show_alert=True)
+            return
+        ids, ok, body, foot = [], True, None, spam.foot(data, q.message.chat)
         try:
             b = a["pages"][pid]["buttons"][int(r)][int(c)]
             await q.answer("📤 جاري الإرسال...")
             if b.get("photo"):
-                ids, ok = await _send_photos(context, cid, b, b["text"], cb)
+                ids, ok = await _send_photos(context, cid, b, b["text"], cb, foot)
+                n = len([x for x in b["photo"] if x])
+                body = b["text"] if n == 1 else f"{b['text']} ({n}/{n})"
             else:
                 f = b["file"]
                 if "file_id" in f:
                     import library
-                    m = await library.send_file(context.bot, cid, f, None)
+                    m = await library.send_file(context.bot, cid, f, foot.strip() or None)
+                    body = (m.caption or "").removesuffix(foot.strip()).strip()
+                elif foot:
+                    m = await context.bot.copy_message(cid, f["chat"], f["msg"], caption=b["text"] + foot)
+                    body = b["text"]
                 else:
                     m = await context.bot.copy_message(cid, f["chat"], f["msg"])
                 ids = [m.message_id]
@@ -399,6 +415,7 @@ async def callback(update, context):
             except Exception:
                 pass
         if clean:
+            spam.schedule(data, q.message.chat, ids, "svc", body if ok else None, cap=True)
             await spam.done(context.bot, cid, key, ids, ok)
         return
 

@@ -54,19 +54,24 @@ async def on_group_text(update, context):
     if cmd in LINK:
         await _link(m, context, chat, data)
     elif cmd in REPORT:
+        import spam
+        if spam.report_blocked(data, chat, user.id):
+            raise ApplicationHandlerStop
         await _report(m, context, chat, user)
     elif cmd in TIME:
         n = datetime.now(ZoneInfo("Africa/Cairo"))
         h = n.hour % 12 or 12
-        sent = await m.reply_text(f"🕰️ الساعة: {h}:{n.minute:02d} {'ص' if n.hour < 12 else 'م'}\n"
-                           f"📅 {DAYS[n.weekday()]} {n.day} {MONTHS[n.month - 1]} {n.year}\n"
-                           f"🇪🇬 بتوقيت القاهرة")
         import spam
+        t = (f"🕰️ الساعة: {h}:{n.minute:02d} {'ص' if n.hour < 12 else 'م'}\n"
+             f"📅 {DAYS[n.weekday()]} {n.day} {MONTHS[n.month - 1]} {n.year}\n"
+             f"🇪🇬 بتوقيت القاهرة")
+        sent = await m.reply_text(t + spam.foot(data, chat))
+        spam.schedule(data, chat, [sent.message_id], "svc", t)
         await spam.replace(context.bot, data, chat, "m:time", sent)
     elif cmd in CHECK:
         if not core.is_admin(user.id, data):
             return
-        await _check(m, context, chat)
+        await _check(m, context, chat, data)
     elif cmd in MENTION:
         if not core.is_admin(user.id, data):
             return
@@ -88,8 +93,10 @@ async def _link(m, context, chat, data):
             except Exception:
                 await m.reply_text("⚠️ مقدرش أجيب الرابط، لازم أكون أدمن ومعايا صلاحية «دعوة المستخدمين»")
                 return
-    sent = await m.reply_text(f"🔗 رابط الجروب:\n{url}", disable_web_page_preview=True)
     import spam
+    t = f"🔗 رابط الجروب:\n{url}"
+    sent = await m.reply_text(t + spam.foot(data, chat), disable_web_page_preview=True)
+    spam.schedule(data, chat, [sent.message_id], "svc", t)
     await spam.replace(context.bot, data, chat, "m:link", sent)
 
 
@@ -118,14 +125,15 @@ PERMS = [("can_delete_messages", "حذف الرسائل"), ("can_restrict_member
          ("can_manage_chat", "إدارة الجروب")]
 
 
-async def _check(m, context, chat):
+async def _check(m, context, chat, data):
+    import spam
     try:
         me = await context.bot.get_chat_member(chat.id, context.bot.id)
     except Exception as e:
-        await m.reply_text(f"⚠️ مقدرتش أفحص: {e}")
+        await spam.say(m, data, f"⚠️ مقدرتش أفحص: {e}")
         return
     if me.status not in ("administrator", "creator"):
-        await m.reply_text("🔍 <b>فحص البوت</b>\n\n❌ البوت مش أدمن في الجروب.\nارفعه أدمن عشان الحماية والأقفال تشتغل.", parse_mode="HTML")
+        await spam.say(m, data, "🔍 <b>فحص البوت</b>\n\n❌ البوت مش أدمن في الجروب.\nارفعه أدمن عشان الحماية والأقفال تشتغل.", parse_mode="HTML")
         return
     lines, miss = [], 0
     for k, name in PERMS:
@@ -137,7 +145,7 @@ async def _check(m, context, chat):
     except Exception:
         n = "؟"
     tail = "\n\n✅ البوت شغال بكل صلاحياته" if not miss else f"\n\n⚠️ ناقص {miss} صلاحية — فعّلها عشان كل المميزات تشتغل"
-    await m.reply_text(f"🔍 <b>فحص البوت</b>\n\n👑 البوت أدمن\n👥 الأعضاء: {n}\n\n" + "\n".join(lines) + tail, parse_mode="HTML")
+    await spam.say(m, data, f"🔍 <b>فحص البوت</b>\n\n👑 البوت أدمن\n👥 الأعضاء: {n}\n\n" + "\n".join(lines) + tail, parse_mode="HTML")
 
 
 async def _mention_all(m, context, chat, data):

@@ -267,7 +267,7 @@ async function admView() {
     ${sec("👥 المجموعات", "grpList")}${sec("📢 القنوات", "chList")}
     ${sec("🎓 دليل الطالب والردود", "guideView")}${sec(`📚 مراجعة الكتب ${nrev ? `(${nrev} جديد)` : ""}`, "revView")}
     ${sec("✏️ تعديل المكتبة", "libEdit")}${sec("🔒 الاشتراك الإجباري", "fsView")}
-    ${sec("💬 رسالة /start", "startView")}${sec("🚫 المحظورين", "banView")}
+    ${sec("🧹 مسح رسايل الجروبات", "cleanView")}${sec("💬 رسالة /start", "startView")}${sec("🚫 المحظورين", "banView")}
     ${AL.owner ? sec("👮 الأدمنز", "admsView") : ""}</div>`;
 }
 async function tgl(k) { hap(); await call("toggle", {k}); if (stack.length) { A = await call("adm"); render(); } else admView(); }
@@ -379,7 +379,7 @@ function grpView(g) {
   let h = `<div class="card"><h3>👋 الترحيب</h3>${line("التشغيل", sw2(G.welcome_enabled, `gset('${g}','welcome_enabled',${!G.welcome_enabled})`))}
     ${line("الإرسال", once("welcome_once"))}
     ${line("أزرار قنوات الفرقة", sw2(G.welcome_year_buttons !== false, `gset('${g}','welcome_year_buttons',${G.welcome_year_buttons === false})`))}
-    ${line("🧹 منع تكرار رسايل البوت", sw2(G.bot_clean !== false, `gset('${g}','bot_clean',${G.bot_clean === false})`))}
+    ${line("🧹 تنظيف رسايل البوت", sw2(G.bot_clean !== false, `gset('${g}','bot_clean',${G.bot_clean === false})`))}
     ${line("امسح الترحيب اللي قبله", sw2(G.welcome_delete_prev !== false, `gset('${g}','welcome_delete_prev',${G.welcome_delete_prev === false})`))}
     <label>النص ({name} = اسم العضو، {group} = اسم الجروب)</label><textarea id="wt">${esc(G.welcome_text)}</textarea>
     <button class="btn s" style="width:100%;margin-top:6px" onclick="gset('${g}','welcome_text',$('wt').value)">💾 احفظ النص</button>
@@ -496,6 +496,14 @@ function fsView() {
   $("m").innerHTML = h;
 }
 async function fsOp(op, u) { await call("fs", {op, u}); A = await call("adm"); render(); toast("✅ تم"); }
+
+// ---------- مسح رسايل الجروبات ----------
+function cleanView() {
+  $("ttl").textContent = "🧹 مسح رسايل الجروبات";
+  $("m").innerHTML = `<div class="card"><div class="muted">كل نوع بيتمسح بعد كام دقيقة. صفر = مش بيتمسح.</div>${[["svc", "📚 الردود والجداول"], ["welcome", "👋 الترحيب"], ["admin", "👮 أوامر الأدمن"]].map(([k, t]) =>
+    line(t, `<input type="number" min="0" max="1440" style="width:80px" value="${AL.clean[k]}" onchange="cleanSet('${k}',+this.value)">`)).join("")}</div>`;
+}
+async function cleanSet(k, v) { v = Math.max(0, Math.min(1440, Math.round(v) || 0)); await setv(["clean", k], v); AL.clean[k] = v; render(); toast("✅ اتحفظ"); }
 
 // ---------- رسالة /start ----------
 function startView() {

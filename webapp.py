@@ -307,13 +307,14 @@ async def handle(app, body):
                 "subjects": {y: libreview.subjects(library_get(data), y) for y in libreview.YEARS},
                 "glist": {y: libreview.gl(y) for y in libreview.YEARS},
                 "locks": [[k, n] for k, n, _ in groupx.LOCKS],
+                "clean": {k: __import__("spam").minutes(data, k) for k in ("svc", "welcome", "admin")},
                 "lib_caption": data.get("library", {}).get("caption", ""),
                 "blocked": len(data.get("blocked_users", []))}
 
     if act == "set":  # تعديل أي إعداد: path = ["groups", gid, "welcome_text"] مثلاً
         path, val = body["path"], body.get("val")
         root = path[0]
-        allowed = {"groups", "channels", "welcome", "banned_users", "answers", "posts", "library"}
+        allowed = {"groups", "channels", "welcome", "banned_users", "answers", "posts", "library", "clean"}
         if root == "sub_admins":
             if not core.is_owner(uid):
                 return {"error": "admin"}

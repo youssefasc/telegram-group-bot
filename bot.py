@@ -349,22 +349,6 @@ def year_buttons(data, title):
     return []
 
 
-async def send_welcome(context, chat, g, text, kb):
-    """يبعت الترحيب ويمسح رسالة الترحيب اللي قبلها عشان الجروب يفضل نضيف."""
-    try:
-        m = await context.bot.send_message(chat.id, text, reply_markup=kb, parse_mode="Markdown")
-    except Exception as e:
-        logger.error(f"Welcome msg failed: {e}")
-        return
-    old = g.get("last_welcome_id")
-    g["last_welcome_id"] = m.message_id
-    if old and g.get("welcome_delete_prev", True):
-        try:
-            await context.bot.delete_message(chat.id, old)
-        except Exception:
-            pass
-
-
 def welcome_kb(data, g, chat):
     base = build_kb(g.get("welcome_buttons", []))
     rows = list(base.inline_keyboard) if base else []
@@ -413,7 +397,7 @@ def admin_home_kb(data):
         [M("💬 رسالة الترحيب", "admin_welcome"), M("🎓 دليل الطالب والردود", "aans")],
         [M("🔒 الاشتراك الإجباري", "afs"), M("📚 مكتبة الكتب", "alib:root")],
         [M("📢 القنوات", "admin_channels"), M("👥 المجموعات", "admin_groups")],
-        [M("📝 صانع المنشورات", "pm:home")],
+        [M("📝 صانع المنشورات", "pm:home"), M("🧹 مسح رسايل الجروبات", "acl")],
         [M("🚫 المحظورون", "admin_banned"), M("👮 الأدمنز", "admin_admins")],
         [T("🌐 الترجمة", data.get("translate_on", True), "admin_tg_tr"),
          T("🔔 إشعار عضو جديد", data.get("notify_new", True), "admin_tg_nn")],
@@ -487,6 +471,9 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     data = load()
     if is_banned(user.id, data):
         await update.message.reply_text("⛔ أنت محظور من استخدام هذا البوت.")
+        return
+    import spam
+    if spam.repeated(user.id, "start:" + "".join(context.args or []), 6):
         return
     import extras
     is_new = extras.register(user, data)
@@ -2054,9 +2041,8 @@ async def handle_member_update(update: Update, context: ContextTypes.DEFAULT_TYP
                 return
             if uid not in seen:
                 g.setdefault("seen_members", []).append(uid)
-            welcome_text = g["welcome_text"].replace("{name}", f"[{user.first_name}](tg://user?id={user.id})").replace("{group}", chat.title or "")
-            kb = welcome_kb(data, g, chat)
-            await send_welcome(context, chat, g, welcome_text, kb)
+            import spam
+            await spam.welcome(context, data, chat, g, user, welcome_kb(data, g, chat))
 
     # عضو غادر
     elif old_status == "member" and new_status in ["left", "kicked"]:
@@ -2320,11 +2306,8 @@ async def handle_new_member_message(update: Update, context: ContextTypes.DEFAUL
             continue
         if uid not in seen:
             seen.append(uid)
-        welcome_text = g.get("welcome_text", "أهلاً {name}!").replace(
-            "{name}", f"[{user.first_name}](tg://user?id={user.id})"
-        ).replace("{group}", chat.title or "")
-        kb = welcome_kb(data, g, chat)
-        await send_welcome(context, chat, g, welcome_text, kb)
+        import spam
+        await spam.welcome(context, data, chat, g, user, welcome_kb(data, g, chat))
 
     save(data)
 
@@ -2381,7 +2364,8 @@ def build_app():
     app.add_handler(CommandHandler(["setgemini", "setgemeni", "setgimini"], extras.set_gemini), group=-7)
     app.add_handler(CallbackQueryHandler(extras.callback, pattern=r"^tr:"))
     app.add_handler(CallbackQueryHandler(forcesub.admin_cb, pattern=r"^afs"))
-    import posts, broadcast
+    import posts, broadcast, spam
+    app.add_handler(CallbackQueryHandler(spam.admin_cb, pattern=r"^acl"))
     from telegram.ext import InlineQueryHandler
     app.add_handler(CallbackQueryHandler(broadcast.callback, pattern=r"^bc:"))
     app.add_handler(MessageHandler(filters.ChatType.PRIVATE & ~filters.COMMAND, broadcast.on_message), group=-8)

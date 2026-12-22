@@ -149,12 +149,17 @@ async def open_user(query, context, data, nid):
         if not node["files"]:
             await query.answer("⏳ جاري الإضافة قريباً", show_alert=True)
             return
+        import spam
+        if spam.repeated(query.from_user.id, "lib:" + nid, 20):
+            await query.answer("⬆️ لسه مبعوتلك فوق", show_alert=True)
+            return
         await query.answer("📤 جاري الإرسال...")
         await send_files(context.bot, query.message.chat_id, node["files"], lib.get("caption"))
         return
     text, kb = user_view(lib, nid)
     await core.safe_edit(query, text, reply_markup=kb, parse_mode="Markdown")
-    if node["files"]:
+    import spam
+    if node["files"] and not spam.repeated(query.from_user.id, "lib:" + nid, 20):
         await send_files(context.bot, query.message.chat_id, node["files"], lib.get("caption"))
 
 

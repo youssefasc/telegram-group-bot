@@ -96,6 +96,14 @@ class handler(BaseHTTPRequestHandler):
             root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
             with open(os.path.join(root, "app.html"), "rb") as f:
                 return self._send(200, f.read(), "text/html; charset=utf-8", "no-cache")
+        if "tick=1" in path:
+            if not bot._rpc("tgbot_tick_ok", {"p_secret": bot.STORE_SECRET, "p_key": self.headers.get("x-tick") or ""}):
+                return self._reply(403, "no")
+
+            async def _t():
+                import spam
+                return await spam.tick((await _get_app()).bot)
+            return self._reply(200, _run(_t(), 60))
         if "img=" in path:
             import webapp, urllib.parse as up
             fid = up.parse_qs(up.urlparse(path).query).get("img", [""])[0]

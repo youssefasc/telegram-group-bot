@@ -160,10 +160,11 @@ async def commands(update, context):
              "قفل", "فتح", "الاقفال", "الأقفال", "الاوامر", "الأوامر", "تقييد"}
     if first not in known:
         return
+    import spam
     data = core.load()
     if first in ("ايدي", "أيدي", "id"):
         target = m.reply_to_message.from_user if m.reply_to_message else user
-        await m.reply_text(f"👤 {target.full_name}\n🆔 `{target.id}`\n💬 الجروب: `{chat.id}`", parse_mode="Markdown")
+        await spam.say(m, data, f"👤 {target.full_name}\n🆔 `{target.id}`\n💬 الجروب: `{chat.id}`", parse_mode="Markdown")
         return
     if not await is_group_admin(context.bot, chat.id, user.id, data):
         return
@@ -171,7 +172,7 @@ async def commands(update, context):
     locks = locks_of(data, gid)
 
     if first in ("الاوامر", "الأوامر"):
-        await m.reply_text(
+        await spam.say(m, data, 
             "📋 *أوامر الأدمن (بالرد على رسالة العضو):*\n"
             "• كتم — كتم 30 د — كتم 2 ساعة\n• الغاء كتم\n• تقييد (يبعت نص بس)\n• حظر — الغاء حظر\n• طرد\n• تثبيت — الغاء تثبيت\n• ايدي\n\n"
             "🔒 *الأقفال:*\n• قفل الصور / فتح الصور\n• الأنواع: " + "، ".join(n[0] for _, _, n in LOCKS) +
@@ -179,12 +180,12 @@ async def commands(update, context):
         return
     if first in ("الاقفال", "الأقفال"):
         lines = [f"{'🔒' if locks.get(k) else '🔓'} {name}" for k, name, _ in LOCKS]
-        await m.reply_text("🔐 *حالة الأقفال:*\n\n" + "\n".join(lines), parse_mode="Markdown")
+        await spam.say(m, data, "🔐 *حالة الأقفال:*\n\n" + "\n".join(lines), parse_mode="Markdown")
         return
     if first in ("قفل", "فتح"):
         k = _find_lock(t[len(first):])
         if not k:
-            await m.reply_text("⚠️ مش عارف القفل ده. اكتب: الأوامر")
+            await spam.say(m, data, "⚠️ مش عارف القفل ده. اكتب: الأوامر")
             return
         locks[k] = first == "قفل"
         core.save(data)
@@ -195,7 +196,7 @@ async def commands(update, context):
                     can_send_polls=first != "قفل", can_invite_users=True))
             except Exception:
                 pass
-        await m.reply_text(f"{'🔒 اتقفل' if first == 'قفل' else '🔓 اتفتح'}: {LOCK_NAMES[k]}")
+        await spam.say(m, data, f"{'🔒 اتقفل' if first == 'قفل' else '🔓 اتفتح'}: {LOCK_NAMES[k]}")
         return
 
     rest = t[len(first):].strip()
@@ -206,9 +207,9 @@ async def commands(update, context):
         if m.reply_to_message:
             try:
                 await context.bot.pin_chat_message(chat.id, m.reply_to_message.message_id)
-                await m.reply_text("📌 اتثبتت")
+                await spam.say(m, data, "📌 اتثبتت")
             except Exception as e:
-                await m.reply_text(f"⚠️ مقدرتش أثبت: {e}")
+                await spam.say(m, data, f"⚠️ مقدرتش أثبت: {e}")
         return
     if first in ("الغاء_تثبيت", "الغاء_التثبيت"):
         try:
@@ -216,7 +217,7 @@ async def commands(update, context):
                 await context.bot.unpin_chat_message(chat.id, m.reply_to_message.message_id)
             else:
                 await context.bot.unpin_chat_message(chat.id)
-            await m.reply_text("📌 اتشال التثبيت")
+            await spam.say(m, data, "📌 اتشال التثبيت")
         except Exception:
             pass
         return
@@ -228,10 +229,10 @@ async def commands(update, context):
     elif target:
         target_id, target_name = target.id, target.full_name
     else:
-        await m.reply_text("↩️ اعمل رد على رسالة العضو")
+        await spam.say(m, data, "↩️ اعمل رد على رسالة العضو")
         return
     if target_id in await group_admins(context.bot, chat.id):
-        await m.reply_text("⚠️ ده أدمن")
+        await spam.say(m, data, "⚠️ ده أدمن")
         return
     mention = f"[{target_name}](tg://user?id={target_id})"
     try:
@@ -239,28 +240,28 @@ async def commands(update, context):
             d = _duration(rest)
             until = datetime.now() + d if d else None
             await context.bot.restrict_chat_member(chat.id, target_id, ChatPermissions(can_send_messages=False), until_date=until)
-            await m.reply_text(f"🔇 اتكتم {mention}" + (f" لمدة {rest}" if d else ""), parse_mode="Markdown")
+            await spam.say(m, data, f"🔇 اتكتم {mention}" + (f" لمدة {rest}" if d else ""), parse_mode="Markdown")
         elif first == "تقييد":
             await context.bot.restrict_chat_member(chat.id, target_id, ChatPermissions(
                 can_send_messages=True, can_send_other_messages=False, can_add_web_page_previews=False))
-            await m.reply_text(f"🔒 اتقيد {mention} (نص بس)", parse_mode="Markdown")
+            await spam.say(m, data, f"🔒 اتقيد {mention} (نص بس)", parse_mode="Markdown")
         elif first in ("الغاء_كتم", "الغاء_الكتم", "الغاء_تقييد", "الغاء_التقييد"):
             await context.bot.restrict_chat_member(chat.id, target_id, ChatPermissions(
                 can_send_messages=True, can_send_other_messages=True, can_add_web_page_previews=True,
                 can_send_polls=True, can_invite_users=True))
-            await m.reply_text(f"🔊 اتفك عن {mention}", parse_mode="Markdown")
+            await spam.say(m, data, f"🔊 اتفك عن {mention}", parse_mode="Markdown")
         elif first == "حظر":
             await context.bot.ban_chat_member(chat.id, target_id)
-            await m.reply_text(f"🚫 اتحظر {mention}", parse_mode="Markdown")
+            await spam.say(m, data, f"🚫 اتحظر {mention}", parse_mode="Markdown")
         elif first in ("الغاء_حظر", "الغاء_الحظر"):
             await context.bot.unban_chat_member(chat.id, target_id, only_if_banned=True)
-            await m.reply_text(f"✅ اتفك الحظر عن {mention}", parse_mode="Markdown")
+            await spam.say(m, data, f"✅ اتفك الحظر عن {mention}", parse_mode="Markdown")
         elif first == "طرد":
             await context.bot.ban_chat_member(chat.id, target_id)
             await context.bot.unban_chat_member(chat.id, target_id)
-            await m.reply_text(f"👢 اتطرد {mention}", parse_mode="Markdown")
+            await spam.say(m, data, f"👢 اتطرد {mention}", parse_mode="Markdown")
     except Exception as e:
-        await m.reply_text(f"⚠️ مقدرتش: {e}\n(اتأكد إن البوت أدمن بصلاحية حظر الأعضاء)")
+        await spam.say(m, data, f"⚠️ مقدرتش: {e}\n(اتأكد إن البوت أدمن بصلاحية حظر الأعضاء)")
 
 
 # ==================== ADMIN PANEL (من الخاص) ====================
