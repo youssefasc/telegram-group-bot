@@ -85,7 +85,8 @@ def public(data):
             if line:
                 rows.append(line)
         pages[pid] = {"text": p.get("text", ""), "rows": rows}
-    return {"v": 1, "pages": pages}
+    import appacc
+    return {"v": 1, "pages": pages, "lib": appacc.public_lib(data)}
 
 
 def _lib(data):
@@ -204,6 +205,13 @@ async def handle(app, body):
                 "groups": groups, "fs": {"list": forcesub.channels(data), "extra": fs.get("extra", []),
                                          "excluded": fs.get("excluded", []), "folder": fs.get("folder", "")},
                 "posts": {k: (p.get("text") or p["type"])[:60] for k, p in posts._posts(data).items()}}
+
+    if act == "acc":  # حسابات تطبيق الأندرويد
+        import appacc, re
+        if body.get("del"):
+            await asyncio.to_thread(appacc.db, "adel", phone=body["del"])
+        q = re.sub(r"\D", "", str(body.get("q") or "").translate(appacc._DIGITS))
+        return {"s": await asyncio.to_thread(appacc.db, "stats"), "l": await asyncio.to_thread(appacc.db, "list", q=q), "y": appacc.YEARS}
 
     if act == "toggle":
         k = body["k"]

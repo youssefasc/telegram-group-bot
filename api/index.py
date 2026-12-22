@@ -151,6 +151,33 @@ class handler(BaseHTTPRequestHandler):
         self._reply(200, "bot is running")
 
     def do_POST(self):
+        if "acc=1" in (self.path or ""):
+            import appacc
+            try:
+                raw = self.rfile.read(min(int(self.headers.get("content-length") or 0), 4096))
+                ip = self.headers.get("x-real-ip") or self.headers.get("x-forwarded-for") or ""
+                res = appacc.account(json.loads(raw), ip)
+            except Exception as e:
+                bot.logger.error(f"account failed: {type(e).__name__} {e}")
+                res = {"e": "server"}
+            return self._send(200, json.dumps(res, ensure_ascii=False).encode(), "application/json; charset=utf-8", "no-store")
+        if "bk=" in (self.path or ""):
+            import appacc, urllib.parse as up
+            q = {k: v[0] for k, v in up.parse_qs(up.urlparse(self.path).query).items()}
+            body = self.rfile.read(int(self.headers.get("content-length") or 0))
+            if not appacc.oidc_ok((self.headers.get("authorization") or "")[7:]):
+                return self._reply(403, "forbidden")
+            bot.refresh_if_stale()
+            if q["bk"] == "todo":
+                return self._reply(200, "\n".join(appacc.todo(bot.load())))
+            if q["bk"] == "done":
+                appacc.db("books", add=json.loads(body))
+                return self._reply(200, "ok")
+            try:
+                return self._send(200, _run(appacc.part(bot.load(), q["bk"], int(q["i"])), 120), "application/octet-stream")
+            except Exception as e:
+                bot.logger.exception("book part failed")
+                return self._reply(500, type(e).__name__)
         if "wa=1" in (self.path or ""):
             import webapp
             length = int(self.headers.get("content-length") or 0)

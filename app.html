@@ -267,7 +267,7 @@ async function admView() {
     ${sec("👥 المجموعات", "grpList")}${sec("📢 القنوات", "chList")}
     ${sec("🎓 دليل الطالب والردود", "guideView")}${sec(`📚 مراجعة الكتب ${nrev ? `(${nrev} جديد)` : ""}`, "revView")}
     ${sec("✏️ تعديل المكتبة", "libEdit")}${sec("🔒 الاشتراك الإجباري", "fsView")}
-    ${sec("🧹 مسح رسايل الجروبات", "cleanView")}${sec("💬 رسالة /start", "startView")}${sec("🚫 المحظورين", "banView")}
+    ${sec("📱 حسابات التطبيق", "accView")}${sec("🧹 مسح رسايل الجروبات", "cleanView")}${sec("💬 رسالة /start", "startView")}${sec("🚫 المحظورين", "banView")}
     ${AL.owner ? sec("👮 الأدمنز", "admsView") : ""}</div>`;
 }
 async function tgl(k) { hap(); await call("toggle", {k}); if (stack.length) { A = await call("adm"); render(); } else admView(); }
@@ -498,6 +498,15 @@ function fsView() {
 async function fsOp(op, u) { await call("fs", {op, u}); A = await call("adm"); render(); toast("✅ تم"); }
 
 // ---------- مسح رسايل الجروبات ----------
+async function accView(q = "", del = "") {
+  $("ttl").textContent = "📱 حسابات التطبيق";
+  const R = await call("acc", {q, del}), s = R.s, d = x => new Date(x).toLocaleDateString("ar-EG");
+  $("m").innerHTML = `<div class="card"><div class="stats"><div class="stat"><b>${s.n}</b><span>مسجل</span></div><div class="stat"><b>${s.today}</b><span>جديد اليوم</span></div>
+    <div class="stat"><b>${s.week}</b><span>نشط في الأسبوع</span></div></div><div class="muted" style="margin-top:8px">${Object.keys(R.y).map(y => `${esc(R.y[y])}: ${s.years[y] || 0}`).join(" · ")}</div></div>
+  <div class="card"><label>بحث برقم التليفون</label><input id="acq" inputmode="numeric" value="${esc(q)}"><br><br><button class="btn sm" onclick="accView($('acq').value)">🔍 بحث</button></div>
+  <div class="card">${R.l.map(u => line(`<span dir="ltr">${esc(u.phone)}</span><br><small class="muted">${esc(R.y[u.year])} ${esc(u.grp)} · سجل ${d(u.created)} · آخر دخول ${d(u.seen)}</small>`, `<button class="btn s sm" onclick="accDel(this,'${esc(u.phone)}')">🗑</button>`)).join("") || '<div class="muted">مفيش حسابات</div>'}</div>`;
+}
+function accDel(b, p) { if (b.dataset.s) return accView("", p); b.dataset.s = 1; b.textContent = "متأكد؟"; }
 function cleanView() {
   $("ttl").textContent = "🧹 مسح رسايل الجروبات";
   $("m").innerHTML = `<div class="card"><div class="muted">كل نوع بيتمسح بعد كام دقيقة. صفر = مش بيتمسح.</div>${[["svc", "📚 الردود والجداول"], ["welcome", "👋 الترحيب"], ["admin", "👮 أوامر الأدمن"]].map(([k, t]) =>

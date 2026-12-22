@@ -1,0 +1,218 @@
+# -*- coding: utf-8 -*-
+"""👥 حسابات تطبيق الأندرويد (رقم التليفون + PIN من 6 أرقام، والجلسة شهر) + ملفات الكتب بتاعته."""
+import base64, hashlib, hmac, http.client, json, re, secrets, time
+from urllib.parse import urlparse
+
+import bot as core
+
+REPO = "youssefasc/telegram-group-bot"
+YEARS = {1: "الأولى", 2: "الثانية", 3: "الثالثة", 4: "الرابعة", 5: "قسم اللغة الإنجليزية"}
+_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
+
+
+def db(act, **p):
+    """اتصال مستقل لكل طلب: مينفعش رد طالب يروح لطالب تاني."""
+    c = http.client.HTTPSConnection(urlparse(core.SUPABASE_URL).netloc, timeout=15)
+    try:
+        c.request("POST", "/rest/v1/rpc/tgbot_app", headers={
+            "apikey": core.SUPABASE_KEY, "Authorization": f"Bearer {core.SUPABASE_KEY}", "Content-Type": "application/json"},
+            body=json.dumps({"p_secret": core.STORE_SECRET, "p_act": act, "p": p}, ensure_ascii=False).encode())
+        r = c.getresponse()
+        t = r.read().decode()
+        if r.status >= 400:
+            raise RuntimeError(f"DB {r.status}: {t[:150]}")
+        return json.loads(t)
+    finally:
+        c.close()
+
+
+def phone_of(s):
+    s = re.sub(r"\D", "", str(s or "").translate(_DIGITS))
+    s = re.sub(r"^(00)?20(?=1)", "0", s)
+    return s if re.fullmatch(r"01[0125]\d{8}", s) else None
+
+
+def pin_of(s):
+    s = str(s or "").translate(_DIGITS)
+    return s if re.fullmatch(r"[0-9]{6}", s) else None
+
+
+def weak(pin):
+    return len(set(pin)) == 1 or pin in "0123456789" or pin in "9876543210"
+
+
+def _mac(kind, s):
+    return hmac.new(core.STORE_SECRET.encode(), f"{kind}:{s}".encode(), hashlib.sha256).hexdigest()
+
+
+def account(body, ip):
+    act = body.get("a")
+    if act in ("reg", "login", "reset"):
+        ph, pin = phone_of(body.get("phone")), pin_of(body.get("pin"))
+        if not ph:
+            return {"e": "phone"}
+        if not pin:
+            return {"e": "badpin"}
+        if act != "login" and weak(pin):
+            return {"e": "weak"}
+        tok = secrets.token_urlsafe(32)
+        p = {"phone": ph, "pin": _mac("pin", ph + pin), "h": _mac("s", tok), "ip": _mac("ip", ip)[:20]}
+        if act == "reg":
+            y, g = _place(body)
+            if not y:
+                return {"e": "year"}
+            p.update(year=y, grp=g)
+        if act == "reset":
+            p["code"] = _mac("code", ph + str(body.get("code") or "").translate(_DIGITS).strip())
+        r = db(act, **p)
+        if "e" not in r:
+            r["token"] = tok
+        return r
+    if act in ("me", "upd", "out", "del"):
+        p = {"h": _mac("s", str(body.get("token") or ""))}
+        if act == "upd":
+            y, g = _place(body)
+            if not y:
+                return {"e": "year"}
+            p.update(year=y, grp=g)
+        return db(act, **p)
+    return {"e": "act"}
+
+
+def _place(b):
+    try:
+        y = int(b.get("year"))
+    except (TypeError, ValueError):
+        return 0, ""
+    g = str(b.get("grp") or "")[:3]
+    return (y, "" if y == 5 else g) if y in YEARS else (0, "")
+
+
+# ==================== نسيت الـ PIN: البوت بيتأكد إن الرقم بتاعك ====================
+async def on_start(update, context):
+    if not context.args or context.args[0] != "pin":
+        return
+    from telegram import KeyboardButton, ReplyKeyboardMarkup
+    from telegram.ext import ApplicationHandlerStop
+    await update.message.reply_text(
+        "🔑 نسيت الـ PIN بتاع تطبيق الكلية؟\n\nاضغط الزرار اللي تحت عشان أتأكد إن الرقم بتاعك، وهبعتلك كود تكتبه في التطبيق.",
+        reply_markup=ReplyKeyboardMarkup([[KeyboardButton("📱 شارك رقمي", request_contact=True)]],
+                                         resize_keyboard=True, one_time_keyboard=True))
+    raise ApplicationHandlerStop
+
+
+async def on_contact(update, context):
+    c = update.message.contact
+    if c.user_id != update.effective_user.id:
+        return
+    import asyncio
+    from telegram import ReplyKeyboardRemove
+    from telegram.ext import ApplicationHandlerStop
+    ph = phone_of(c.phone_number)
+    code = f"{secrets.randbelow(10 ** 6):06d}"
+    r = await asyncio.to_thread(db, "code", phone=ph, code=_mac("code", ph + code)) if ph else {"e": "nouser"}
+    if "e" in r:
+        t = "مفيش حساب في التطبيق بالرقم اللي على تيليجرام بتاعك. افتح التطبيق واعمل حساب جديد."
+    else:
+        t = f"✅ الكود بتاعك: <code>{code}</code>\n\nاكتبه في التطبيق واعمل PIN جديد. الكود شغال 10 دقايق، ومتديهوش لحد."
+    await update.message.reply_text(t, parse_mode="HTML", reply_markup=ReplyKeyboardRemove())
+    raise ApplicationHandlerStop
+
+
+# ==================== لوحة الأدمن ====================
+async def admin_cb(update, context):
+    import asyncio
+    from telegram import InlineKeyboardButton as B, InlineKeyboardMarkup as KB
+    q = update.callback_query
+    if not core.is_admin(q.from_user.id, core.load()):
+        return await q.answer("❌ مش مسموح", show_alert=True)
+    await q.answer()
+    s = await asyncio.to_thread(db, "stats")
+    t = (f"📱 *حسابات التطبيق*\n\nالمسجلين: {s['n']}\nجداد آخر 24 ساعة: {s['today']}\nفتحوا التطبيق آخر أسبوع: {s['week']}\n\n"
+         + "\n".join(f"{n}: {s['years'].get(str(y), 0)}" for y, n in YEARS.items())
+         + "\n\nللبحث عن طالب أو حذف حسابه: تطبيق البوت ← الإدارة ← حسابات التطبيق.")
+    await core.safe_edit(q, t, KB([[B("🔄 تحديث", callback_data="aac")], [B("🔙 لوحة التحكم", callback_data="admin_home")]]))
+
+
+# ==================== كتب المكتبة ====================
+_BOOKS = [0, {}]
+
+
+def key_of(fid):
+    return hashlib.sha1(fid.encode()).hexdigest()[:14]
+
+
+def books(fresh=False):
+    if fresh or time.time() - _BOOKS[0] > 120:
+        try:
+            _BOOKS[:] = [time.time(), db("books")]
+        except Exception as e:
+            core.logger.warning(f"books: {e}")
+            _BOOKS[0] = time.time() - 100
+    return _BOOKS[1]
+
+
+def public_lib(data):
+    import library
+    lib = library.get_lib(data)
+    if not lib.get("enabled", True):
+        return {}
+    have, out = books(), {}
+    for nid, n in lib["nodes"].items():
+        names, fs = [f.get("name") or "ملف" for f in n.get("files", [])], []
+        for i, f in enumerate(n.get("files", [])):
+            nm = names[i]
+            if names.count(nm) > 1:
+                nm = f"{nm} ({names[:i + 1].count(nm)})"
+            k = key_of(f["file_id"]) if f.get("file_id") else ""
+            fs.append({"n": nm, "k": k if k in have else "", "s": have.get(k, 0)})
+        out[nid] = {"t": n["title"], "ch": n.get("children", []), "f": fs}
+    return out
+
+
+def oidc_ok(jwt):
+    """توقيع GitHub Actions: بنقبل بس شغل الريبو ده على main، من غير أي مفاتيح سرية."""
+    try:
+        h, p, s = jwt.split(".")
+        d = lambda x: base64.urlsafe_b64decode(x + "=" * (-len(x) % 4))
+        head, claims = json.loads(d(h)), json.loads(d(p))
+        if head.get("alg") != "RS256":
+            return False
+        c = http.client.HTTPSConnection("token.actions.githubusercontent.com", timeout=10)
+        c.request("GET", "/.well-known/jwks")
+        jwk = next(k for k in json.loads(c.getresponse().read())["keys"] if k["kid"] == head["kid"])
+        c.close()
+        n, e = (int.from_bytes(d(jwk[x]), "big") for x in "ne")
+        size = (n.bit_length() + 7) // 8
+        if len(d(s)) != size:
+            return False
+        got = pow(int.from_bytes(d(s), "big"), e, n).to_bytes(size, "big")
+        dig = bytes.fromhex("3031300d060960864801650304020105000420") + hashlib.sha256(f"{h}.{p}".encode()).digest()
+        want = b"\x00\x01" + b"\xff" * (size - len(dig) - 3) + b"\x00" + dig
+        return (hmac.compare_digest(got, want) and claims["iss"] == "https://token.actions.githubusercontent.com"
+                and claims["aud"] == "folcu-books" and claims["repository"] == REPO
+                and claims["ref"] == "refs/heads/main" and claims["exp"] > time.time() and claims["nbf"] < time.time() + 60)
+    except Exception as e:
+        core.logger.warning(f"oidc: {e}")
+        return False
+
+
+def todo(data):
+    import library
+    have, out = books(True), {}
+    for n in library.get_lib(data)["nodes"].values():
+        for f in n.get("files", []):
+            if f.get("file_id") and f.get("type", "document") == "document" and key_of(f["file_id"]) not in have:
+                out[key_of(f["file_id"])] = 1
+    return list(out)
+
+
+async def part(data, k, i, n=4):
+    """حتة من الكتاب (كل حتة 1 ميجا) عشان رد Vercel أقصاه 4.5 ميجا."""
+    import library, renamer
+    fid = next(f["file_id"] for x in library.get_lib(data)["nodes"].values() for f in x.get("files", [])
+               if f.get("file_id") and key_of(f["file_id"]) == k)
+    cli, out = await renamer._client(), b""
+    async for ch in cli.stream_media(fid, limit=n, offset=i):
+        out += ch
+    return out
