@@ -8,3 +8,9 @@ open(p, "w", encoding="utf8").write(s)
 import shutil
 for f in ("index.html", "flutter_bootstrap.js"):
     shutil.copy("tool/web/" + f, "web/" + f)
+
+# حفظ الملفات في «التنزيلات» وفتحها بالبرنامج المناسب
+import glob
+k = glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=True)[0]
+pkg = re.search(r"package (\S+)", open(k).read())[1]
+open(k, "w", encoding="utf8").write("package " + pkg + open("tool/MainActivity.kt", encoding="utf8").read())

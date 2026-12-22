@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'account.dart';
 import 'data.dart';
+import 'library.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -373,6 +374,8 @@ class GuidePage extends StatelessWidget {
                       title: label,
                       onTap: () => Navigator.of(context).push(
                           MaterialPageRoute(builder: (_) => Viewer(ids: b.photos, start: 0, title: label)))));
+                } else if (b.file != null) {
+                  tiles.add(FileTile(b.file!));
                 } else if (b.page != null && store.pages.containsKey(b.page)) {
                   tiles.add(RowTile(icon: iconFor(label), title: label, onTap: () => openPage(context, b.page!, label)));
                 } else if (b.url != null) {

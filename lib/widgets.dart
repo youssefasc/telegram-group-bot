@@ -52,9 +52,10 @@ class RowTile extends StatelessWidget {
   final String title;
   final String? sub;
   final bool external;
+  final IconData? trailing;
   final VoidCallback onTap;
   const RowTile(
-      {super.key, required this.icon, required this.title, this.sub, this.external = false, required this.onTap});
+      {super.key, required this.icon, required this.title, this.sub, this.external = false, this.trailing, required this.onTap});
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
@@ -72,7 +73,8 @@ class RowTile extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: 8),
-          Icon(external ? Icons.open_in_new : Icons.arrow_forward_ios, size: external ? 18 : 15, color: p.soft),
+          Icon(trailing ?? (external ? Icons.open_in_new : Icons.arrow_forward_ios),
+              size: trailing != null ? 21 : external ? 18 : 15, color: p.soft),
         ]),
       ),
     );

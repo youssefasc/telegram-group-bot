@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -68,8 +69,29 @@ class _Stopped implements Exception {
   const _Stopped();
 }
 
-Future<void> shareBook(String path, String name) async {
+const _ch = MethodChannel('folcu/files');
+
+/// بيحفظ نسخة في «التنزيلات» ويرجع عنوانها، أو null لو أندرويد قديم.
+Future<String?> saveFile(String path, String name, String ext) async {
   final safe = name.replaceAll(RegExp(r'[\\/:*?"<>|]'), ' ').trim();
-  final f = await File(path).copy('${(await getTemporaryDirectory()).path}/$safe.pdf');
-  await SharePlus.instance.share(ShareParams(files: [XFile(f.path, mimeType: 'application/pdf')]));
+  try {
+    return await _ch.invokeMethod<String>('save', {'path': path, 'name': '$safe.$ext', 'ext': ext});
+  } catch (_) {
+    return null;
+  }
+}
+
+/// بيفتح الملف بالبرنامج المناسب. false لو اتمسح أو مفيش برنامج يفتحه.
+Future<bool> openSaved(String uri) async {
+  try {
+    return await _ch.invokeMethod<bool>('open', {'uri': uri}) ?? false;
+  } catch (_) {
+    return false;
+  }
+}
+
+Future<void> shareBook(String path, String name, [String ext = 'pdf']) async {
+  final safe = name.replaceAll(RegExp(r'[\\/:*?"<>|]'), ' ').trim();
+  final f = await File(path).copy('${(await getTemporaryDirectory()).path}/$safe.$ext');
+  await SharePlus.instance.share(ShareParams(files: [XFile(f.path)]));
 }

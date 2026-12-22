@@ -5,4 +5,6 @@ Future<Set<String>> localBooks() async => {};
 Future<void> removeBook(String key) async {}
 Future<String> download(String url, String key, int size, void Function(double) on, bool Function() stop) =>
     throw UnsupportedError('web');
-Future<void> shareBook(String path, String name) async {}
+Future<String?> saveFile(String path, String name, String ext) async => null;
+Future<bool> openSaved(String uri) async => false;
+Future<void> shareBook(String path, String name, [String ext = 'pdf']) async {}

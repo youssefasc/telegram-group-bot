@@ -36,11 +36,13 @@ class Btn {
   final String raw, text;
   final String? url, page;
   final List<String> photos;
+  final Book? file;
   Btn(Map j)
       : raw = '${j['t'] ?? ''}',
         text = clean('${j['t'] ?? ''}'),
         url = j['u'] as String?,
         page = j['p'] as String?,
+        file = j['f'] is Map ? Book.file(clean('${j['t'] ?? ''}'), j['f'] as Map) : null,
         photos = [for (final x in (j['ph'] as List? ?? const [])) '$x'];
 
   /// آخر حرف في «مجموعة أ».
@@ -70,15 +72,27 @@ class PageData {
 }
 
 class Book {
-  final String name, key;
+  final String name, key, ext;
   final int size;
+
+  /// لينك مباشر لملفات الدليل، والكتب لينكها من مفتاحها.
+  final String? direct;
+  Book.file(this.name, Map j)
+      : key = '${j['k']}',
+        ext = '${j['e']}',
+        size = (j['s'] as num).toInt(),
+        direct = j['api'] == true
+            ? '$api?gf=${j['k']}&n=${Uri.encodeQueryComponent(name)}'
+            : 'https://github.com/youssefasc/telegram-group-bot/releases/download/books/${j['k']}.${j['e']}';
   Book(Map j)
       : name = '${j['n'] ?? ''}',
         key = '${j['k'] ?? ''}',
-        size = (j['s'] as num? ?? 0).toInt();
+        size = (j['s'] as num? ?? 0).toInt(),
+        ext = 'pdf',
+        direct = null;
   bool get here => key.isNotEmpty;
-  String get url => 'https://github.com/youssefasc/telegram-group-bot/releases/download/books/$key.pdf';
-  String get mb => '${(size / 1048576).toStringAsFixed(size < 10485760 ? 1 : 0)} ميجا';
+  String get url => direct ?? 'https://github.com/youssefasc/telegram-group-bot/releases/download/books/$key.pdf';
+  String get mb => size < 1048576 ? '${(size / 1024).ceil()} كيلو' : '${(size / 1048576).toStringAsFixed(size < 10485760 ? 1 : 0)} ميجا';
 }
 
 class Node {
@@ -332,6 +346,10 @@ class Store extends ChangeNotifier {
     walk('root', const []);
     return out;
   }
+
+  /// مكان الملف في «التنزيلات» على الموبايل.
+  String? saved(String k) => _p.getString('dl_$k');
+  void setSaved(String k, String? uri) => uri == null ? _p.remove('dl_$k') : _p.setString('dl_$k', uri);
 
   int lastPage(String k) => _p.getInt('pg_$k') ?? 1;
   void savePage(String k, int n) => _p.setInt('pg_$k', n);

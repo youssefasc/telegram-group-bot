@@ -262,6 +262,57 @@ class BookTile extends StatelessWidget {
       );
 }
 
+/// ملف من الدليل: بينزل في «التنزيلات» ويفتح على طول.
+class FileTile extends StatelessWidget {
+  final Book b;
+  const FileTile(this.b, {super.key});
+
+  Future<void> _tap(BuildContext context) async {
+    final m = ScaffoldMessenger.of(context), nav = Navigator.of(context);
+    void say(String t) => m.showSnackBar(SnackBar(content: Text(t)));
+    if (!canStore) return open(context, b.url);
+    if (shelf.going.containsKey(b.key)) return shelf.cancel(b);
+    final old = store.saved(b.key);
+    if (old != null && await openSaved(old)) return;
+    if (!shelf.have.contains(b.key) && !await shelf.get(b)) return say('التحميل وقف. اتأكد من النت والمساحة وجرب تاني.');
+    final path = await localBook(b.key);
+    if (path == null) return;
+    final uri = await saveFile(path, b.name, b.ext);
+    if (uri == null) return shareBook(path, b.name, b.ext);
+    store.setSaved(b.key, uri);
+    if (b.ext == 'pdf') {
+      say('الملف اتحفظ في التنزيلات');
+      nav.push(MaterialPageRoute(builder: (_) => Reader(b, path, b.name)));
+      return;
+    }
+    await shelf.remove(b);
+    say(await openSaved(uri) ? 'الملف اتحفظ في التنزيلات' : 'الملف اتحفظ في التنزيلات، بس محتاج برنامج يفتحه زي Word.');
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: shelf,
+        builder: (context, _) {
+          final v = shelf.going[b.key];
+          return RowTile(
+            icon: Icons.description_outlined,
+            title: b.name,
+            sub: v != null
+                ? 'بينزل ${(v * 100).floor()}%'
+                : store.saved(b.key) != null
+                    ? 'في التنزيلات · اضغط للفتح'
+                    : '${b.ext.toUpperCase()} · ${b.mb}',
+            trailing: v != null
+                ? Icons.close
+                : store.saved(b.key) != null
+                    ? Icons.check
+                    : Icons.download_outlined,
+            onTap: () => _tap(context),
+          );
+        },
+      );
+}
+
 /// قراءة الكتاب جوه التطبيق، وبيفتح على آخر صفحة وقفت عندها.
 class Reader extends StatefulWidget {
   final Book b;
