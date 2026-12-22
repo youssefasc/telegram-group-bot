@@ -175,6 +175,7 @@ class _AuthScreenState extends State<AuthScreen> {
   late final phone = TextEditingController(text: store.phone);
   final name = TextEditingController();
   final pin = TextEditingController(), pin2 = TextEditingController(), code = TextEditingController();
+  final scroll = ScrollController();
   final f1 = FocusNode(), f2 = FocusNode();
   late int y = store.year;
   late String g = store.group;
@@ -187,6 +188,7 @@ class _AuthScreenState extends State<AuthScreen> {
       c.dispose();
     }
     f1.dispose();
+    scroll.dispose();
     f2.dispose();
     super.dispose();
   }
@@ -246,10 +248,16 @@ class _AuthScreenState extends State<AuthScreen> {
     if (store.waitToken.isNotEmpty) {
       return VerifyScreen(
           key: ValueKey(store.waitId),
-          onFail: (m) => setState(() {
-                mode = 'reg';
-                err = m;
-              }));
+          onFail: (m) {
+            setState(() {
+              mode = 'reg';
+              err = m;
+            });
+            // الرسالة تحت الخانات: ننزلها قدامه
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (m != null && scroll.hasClients) scroll.jumpTo(scroll.position.maxScrollExtent);
+            });
+          });
     }
     final p = Pal.of(context);
     final reg = mode == 'reg', reset = mode == 'reset';
@@ -271,7 +279,7 @@ class _AuthScreenState extends State<AuthScreen> {
           ]),
         ),
         Expanded(
-          child: ListView(padding: const EdgeInsets.fromLTRB(20, 18, 20, 28), children: [
+          child: ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(20, 18, 20, 28), children: [
             if (!reset)
               SegmentedButton<String>(
                 showSelectedIcon: false,
@@ -471,7 +479,7 @@ class _VerifyScreenState extends State<VerifyScreen> {
               style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, letterSpacing: 1, color: p.brass)),
           const SizedBox(height: 26),
           step('1', 'افتح البوت من الزرار، واضغط «ابدأ» أو Start.'),
-          step('2', 'اضغط «📱 شارك رقمي».'),
+          step('2', 'اضغط على زرار «شارك رقمي».'),
           step('3', 'ارجع هنا، والتطبيق هيفتح لوحده.'),
           const SizedBox(height: 12),
           BigButton(
