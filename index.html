@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<base href="/">
+<meta charset="UTF-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-title" content="كلية الحقوق">
+<link rel="apple-touch-icon" href="icons/Icon-192.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="manifest" href="manifest.json">
+<title>كلية الحقوق جامعة القاهرة</title>
+<style>
+html,body{margin:0;height:100%;background:#17402F}
+#ld{position:fixed;inset:0;background:#17402F;color:#F7FBF8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font:600 17px -apple-system,"Segoe UI",Tahoma,sans-serif;text-align:center;padding:24px}
+#ld img{width:104px;height:104px;border-radius:24px}
+#ld .t{width:220px;height:6px;border-radius:3px;background:#ffffff2e;overflow:hidden;direction:ltr}
+#ld .b{height:100%;width:0;background:#E3C27A;transition:width .3s}
+#m{font-weight:400;font-size:14.5px;color:#cfe0d6;min-height:44px;line-height:1.5;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div id="ld"><img src="icons/Icon-192.png" alt=""><div>كلية الحقوق جامعة القاهرة</div><div class="t"><div class="b" id="b"></div></div><div id="m">بيحمّل أول مرة...</div></div>
+<script>
+(function(){
+  var bar=document.getElementById('b'),msg=document.getElementById('m'),done=false;
+  var chromium=!!window.chrome&&!!(window.Intl&&Intl.v8BreakIterator);
+  var files=[["main.dart.js",3486392],[chromium?"canvaskit/chromium/canvaskit.wasm":"canvaskit/canvaskit.wasm",chromium?5463539:7315452]];
+  var total=files[0][1]+files[1][1],got=[0,0];
+  function show(){var p=Math.min(99,Math.round((got[0]+got[1])/total*100));bar.style.width=p+'%';if(!done)msg.textContent='بيحمّل أول مرة... '+p+'%';}
+  function fail(e){done=true;msg.textContent='حصلت مشكلة، ابعت الاسكرين ده: '+(e&&(e.message||e.reason&&(e.reason.message||e.reason))||e);}
+  window.addEventListener('error',function(e){if(document.getElementById('ld'))fail(e);});
+  window.addEventListener('unhandledrejection',function(e){if(document.getElementById('ld'))fail(e);});
+  window.addEventListener('flutter-first-frame',function(){var l=document.getElementById('ld');if(l)l.remove();});
+  async function load(i,n){
+    try{
+      var r=await fetch(files[i][0]);if(!r.ok)throw new Error(files[i][0]+' '+r.status);
+      if(r.body&&r.body.getReader){var rd=r.body.getReader(),c;got[i]=0;while(!(c=await rd.read()).done){got[i]+=c.value.length;show();}}
+      else{await r.arrayBuffer();}
+      got[i]=files[i][1];show();
+    }catch(e){if(n<4){await new Promise(function(k){setTimeout(k,1500*n)});return load(i,n+1);}throw e;}
+  }
+  Promise.all([load(0,1),load(1,1)]).then(function(){
+    msg.textContent='بيفتح...';bar.style.width='100%';done=true;
+    var s=document.createElement('script');s.src='flutter_bootstrap.js';s.onerror=function(){fail('flutter_bootstrap.js');};document.body.appendChild(s);
+  }).catch(function(e){fail('النت قطع. حدّث الصفحة ('+(e.message||e)+')');});
+})();
+</script>
+</body>
+</html>

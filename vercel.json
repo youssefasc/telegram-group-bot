@@ -1,0 +1,1 @@
+{"headers": [{"source": "/canvaskit/(.*)", "headers": [{"key": "Cache-Control", "value": "public, max-age=604800"}]}, {"source": "/assets/(.*)", "headers": [{"key": "Cache-Control", "value": "public, max-age=3600"}]}, {"source": "/main.dart.js", "headers": [{"key": "Cache-Control", "value": "public, max-age=60, stale-while-revalidate=600"}]}]}
